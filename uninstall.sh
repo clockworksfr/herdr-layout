@@ -3,12 +3,12 @@
 set -eu
 app=${1:-${HERDR_APP_HOME:-$HOME/.config/herdr-app}}
 [ -d "$app/layouts" ] || { echo "Not a Herdr folder: $app" >&2; exit 1; }
-if grep -Eq '"layout" *: *"clockworks"' "$app/shared.json" 2>/dev/null; then
-  echo "The ClockWorks layout is showing. Go back to another one first:" >&2
+if grep -Eq '"layout" *: *"cw-herdr"' "$app/shared.json" 2>/dev/null; then
+  echo "The cw-herdr layout is showing. Go back to another one first:" >&2
   echo "  herdr-app do layout.switch --name main" >&2
   exit 1
 fi
-rm -f "$app/layouts/clockworks.json" "$app/layouts/clockworks.svg" "$app/layouts/.state/clockworks.json"
+rm -f "$app/layouts/cw-herdr.json" "$app/layouts/cw-herdr.svg" "$app/layouts/.state/cw-herdr.json"
 rm -rf "$app/mods/clockworks-side"
 echo "Removed from $app."
 echo "Close any \"Journal\" pane still open in a tab: it has nothing to show any more."

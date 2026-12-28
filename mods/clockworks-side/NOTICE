@@ -12,7 +12,7 @@ Version 2.0 (see LICENSE). Changes:
 - main.js, list.js, ui.js, probe.js, probe.sh, journal.js, journal.sh, quota.sh, panel.js,
   groups.js, editor.js, drag.js, rich.js, icons/: new (some pictures: see below).
 
-layouts/clockworks.json is derived from Herdr's "main" layout, same license.
+layouts/cw-herdr.json is derived from Herdr's "main" layout, same license.
 
 Reading Claude Code's subagents from the terminals' `records` field was learned
 from the community mods agents-plus (jbped) and agents-tree (h0ru5). No code of

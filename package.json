@@ -1,7 +1,7 @@
 {
   "name": "herdr-layout",
   "version": "1.0.0",
-  "description": "ClockWorks, a layout for the Herdr desktop app: one sidebar for spaces, agents and subagents",
+  "description": "cw-herdr, a layout for the Herdr desktop app: one sidebar for spaces, agents and subagents",
   "license": "Apache-2.0",
   "repository": "github:clockworksfr/herdr-layout",
   "private": true,

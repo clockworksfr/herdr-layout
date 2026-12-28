@@ -27,7 +27,7 @@ else
 fi
 
 # An update keeps the quota file chosen before.
-old=$app/layouts/clockworks.json
+old=$app/layouts/cw-herdr.json
 quota=${QUOTA:-}
 [ -n "$quota" ] || [ ! -f "$old" ] || quota=$(sed -n 's/.*"quota" *: *"\([^"]*\)".*/\1/p' "$old" | head -n 1)
 quota=${quota:-"~/.claude/quota.json"}
@@ -37,7 +37,7 @@ stamp=$(date +%Y%m%d-%H%M%S)
 backup=$app/clockworks-backups/$stamp
 n=1
 while [ -e "$backup" ]; do n=$((n + 1)); backup=$app/clockworks-backups/$stamp-$n; done
-for item in layouts/clockworks.json layouts/clockworks.svg mods/clockworks-side; do
+for item in layouts/cw-herdr.json layouts/cw-herdr.svg mods/clockworks-side; do
   [ -e "$app/$item" ] || continue
   mkdir -p "$backup/$(dirname "$item")"
   cp -Rp "$app/$item" "$backup/$item"
@@ -49,12 +49,12 @@ rm -rf "$app/.clockworks-side.new"
 cp -R "$root/mods/clockworks-side" "$app/.clockworks-side.new"
 rm -rf "$app/mods/clockworks-side"
 mv "$app/.clockworks-side.new" "$app/mods/clockworks-side"
-cp "$root/layouts/clockworks.svg" "$app/layouts/clockworks.svg"
-sed "s|\"~/.claude/quota.json\"|\"$quota\"|" "$root/layouts/clockworks.json" > "$app/layouts/.clockworks.json.new"
-mv "$app/layouts/.clockworks.json.new" "$app/layouts/clockworks.json"
+cp "$root/layouts/cw-herdr.svg" "$app/layouts/cw-herdr.svg"
+sed "s|\"~/.claude/quota.json\"|\"$quota\"|" "$root/layouts/cw-herdr.json" > "$app/layouts/.cw-herdr.json.new"
+mv "$app/layouts/.cw-herdr.json.new" "$app/layouts/cw-herdr.json"
 
 echo "Installed in $app."
-echo "Show it:  herdr-app do layout.switch --name clockworks"
+echo "Show it:  herdr-app do layout.switch --name cw-herdr"
 echo
 echo "Optional, for the Claude Code limits at the bottom ($quota):"
 command -v jq >/dev/null 2>&1 || echo "  - install jq first: it isn't in PATH"

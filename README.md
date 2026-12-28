@@ -1,8 +1,8 @@
-# ClockWorks, a layout for Herdr
+# cw-herdr, a layout for Herdr
 
 One sidebar for the [Herdr](https://herdr.dev) desktop app: what needs you, then your spaces in groups, with their agents and each agent's subagents under it.
 
-![ClockWorks](preview.png)
+![cw-herdr](preview.png)
 
 ## What it does
 
@@ -36,9 +36,9 @@ git clone https://github.com/clockworksfr/herdr-layout.git
 cd herdr-layout && ./install.sh
 ```
 
-Then show it: `herdr-app do layout.switch --name clockworks`, or pick it in Settings.
+Then show it: `herdr-app do layout.switch --name cw-herdr`, or pick it in Settings.
 
-The script copies `layouts/clockworks.*` and `mods/clockworks-side/` into Herdr's folder (`$HERDR_APP_HOME`, else `~/.config/herdr-app`). It changes no setting and keeps your current layout showing.
+The script copies `layouts/cw-herdr.*` and `mods/clockworks-side/` into Herdr's folder (`$HERDR_APP_HOME`, else `~/.config/herdr-app`). It changes no setting and keeps your current layout showing.
 
 **With an agent in Herdr**, ask:
 

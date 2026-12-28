@@ -1,7 +1,7 @@
 {
   "id": "root",
   "type": "row",
-  "title": "ClockWorks",
+  "title": "cw-herdr",
   "options": {
     "activity_line": {
       "kind": "switch",
@@ -230,7 +230,7 @@
       ]
     }
   },
-  "preview": "layouts/clockworks.svg",
+  "preview": "layouts/cw-herdr.svg",
   "titlebar": "none",
   "traffic_lights": [
     12,

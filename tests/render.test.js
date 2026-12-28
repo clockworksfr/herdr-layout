@@ -202,5 +202,5 @@ test("everything shown is in English", () => {
   const mod = new URL("../mods/clockworks-side/", import.meta.url);
   // rich.js also recognizes errors in the outputs of tools that speak French.
   for (const f of readdirSync(mod).filter(f => f.endsWith(".js") && f !== "rich.js")) assert.doesNotMatch(readFileSync(new URL(f, mod), "utf8"), /[À-ÿœ«»]/, f);
-  assert.doesNotMatch(readFileSync(new URL("../layouts/clockworks.json", import.meta.url), "utf8"), /[À-ÿœ«»]/);
+  assert.doesNotMatch(readFileSync(new URL("../layouts/cw-herdr.json", import.meta.url), "utf8"), /[À-ÿœ«»]/);
 });

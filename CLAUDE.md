@@ -1,10 +1,10 @@
 # herdr-layout
 
-Layout `clockworks` et mod `clockworks-side` pour l’app desktop Herdr (`herdr-app`, pas le TUI). Guide de l’app : `~/.config/herdr-app/AGENTS.md` et `herdr.d.ts`. Interface, code et documentation publique en anglais, avec le vocabulaire et la casse de Herdr.
+Layout `cw-herdr` et mod `clockworks-side` pour l’app desktop Herdr (`herdr-app`, pas le TUI). Guide de l’app : `~/.config/herdr-app/AGENTS.md` et `herdr.d.ts`. Interface, code et documentation publique en anglais, avec le vocabulaire et la casse de Herdr.
 
 ## Structure
 
-- `layouts/clockworks.json` : `main` de Herdr, avec une autre barre et les options `activity_line` et `read_after`. Garder les ids de nœuds (`sidebar`, `sheet-left-margin`…) : le mod livré `sheet-tabs` les cherche.
+- `layouts/cw-herdr.json` : `main` de Herdr, avec une autre barre et les options `activity_line` et `read_after`. Garder les ids de nœuds (`sidebar`, `sheet-left-margin`…) : le mod livré `sheet-tabs` les cherche.
 - `mods/clockworks-side/` : un mod, trois blocs (`props.part` : `top`, `list`, `foot`) et un panneau (`journal`).
   - `logic.js` : toute la déduction, en fonctions pures, sans import de `herdr`.
   - `probe.js` + `probe.sh` : lecture des fichiers de Claude Code. `list.js` : le corps. `main.js` : haut et pied.

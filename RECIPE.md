@@ -1,8 +1,8 @@
-# ClockWorks
+# cw-herdr
 
 One sidebar for the whole window: four counters by state, a short "for you" list of agents that wait or have finished, then the spaces, sorted by hand into named and colored groups, with their agents and each agent's subagents under them. Claude Code's limits sit at the bottom. A click on a subagent opens its journal beside its parent.
 
-![ClockWorks](preview.png)
+![cw-herdr](preview.png)
 
 ## What you see
 
@@ -35,7 +35,7 @@ Herdr's `main` layout with a different sidebar, 330px wide (60px as a rail). Dar
 
 ## Built from
 
-- `layouts/clockworks.json`: `main` with the `sidebar` column replaced by three blocks of one mod: `sidebar-top` (46px, `{"part":"top"}`), `sidebar-list` (`{"part":"list"}`), `sidebar-footer` (68px, `{"part":"foot","quota":"~/.claude/quota.json"}`). The rest is unchanged, node ids included. Added options: `activity_line`, `read_after`.
+- `layouts/cw-herdr.json`: `main` with the `sidebar` column replaced by three blocks of one mod: `sidebar-top` (46px, `{"part":"top"}`), `sidebar-list` (`{"part":"list"}`), `sidebar-footer` (68px, `{"part":"foot","quota":"~/.claude/quota.json"}`). The rest is unchanged, node ids included. Added options: `activity_line`, `read_after`.
 - `mods/clockworks-side/`: `main.js` routes on `props().part` (`top`, `list`, `foot`, and `journal` for the pane) and `props().menu` (`space`, `group`, `machines`, `group-edit`). `logic.js`, `groups.js`, `journal.js` and `rich.js` are pure. `spaces.js`, `menus.js` and `sidebar.js` come from the shipped `sheet-side`.
 - Shipped mods it needs: `sheet-tabs`, `sheet-pane`, `files`, `changes`, the icons of `workspace-chrome`, and the `worktree` and `machine-add` dialogs.
 - From `herdr`: `spaces`, `agents`, `terminals`, `panes`, `focused`, `machines`, `shared`/`setShared`, `layout`, `layoutOptions`, `theme`, `settings`, `keys`, `updates`, `window`, `readTextFile`, `watchFolder`, `openOverlay`, `setAgentOrder`, `exec`, `hc`.
@@ -61,7 +61,7 @@ Herdr's `main` layout with a different sidebar, 330px wide (60px as a rail). Dar
 
 ## Done when
 
-- `herdr-app check mods/clockworks-side` passes, and `layout.switch {"name":"clockworks"}` shows one list in the sidebar.
+- `herdr-app check mods/clockworks-side` passes, and `layout.switch {"name":"cw-herdr"}` shows one list in the sidebar.
 - With no stored groups, the list ends with "New group"; making one with a space moves that space under its header.
 - For every pair of spaces, the line shown during a drag is where the space ends up; where there is no line, letting go changes nothing.
 - A Claude Code agent that starts two subagents shows both under it, with what they do; the counter counts the two of them, not the parent.

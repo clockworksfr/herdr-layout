@@ -171,7 +171,7 @@ export const journal = (done, stamp = done ? "2:2" : "1:1") => name === "journal
   : name === "journal-rich" ? richJournal(stamp)
   : `@@ journal ${stamp} ${name === "journal-cut" ? 1 : 0}\n@@ meta\n${JSON.stringify({ description: "x", finished: done })}\n@@ head\n${asked}\n@@ tail\n${[...steps, ...(done ? over : [])].join("\n")}\n`;
 const shownSub = name === "journal-run" ? "a1111111111111111" : "a5555555555555555";
-const store = new Map([["layout", "clockworks"]]);
+const store = new Map([["layout", "cw-herdr"]]);
 // Four groups; a space nobody knows any more in one of them.
 if (/groups|quiet|drag/.test(name)) {
   const folded = name === "groups-folded" || name === "drag-folded" || name === "filter-groups";

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 
-const layout = JSON.parse(readFileSync(new URL("../layouts/clockworks.json", import.meta.url), "utf8"));
+const layout = JSON.parse(readFileSync(new URL("../layouts/cw-herdr.json", import.meta.url), "utf8"));
 const walk = n => [n, ...(n.children ?? []).flatMap(walk)];
 const shippedPath = `${process.env.HERDR_APP_HOME ?? `${homedir()}/.config/herdr-app`}/layouts/main.json`;
 
