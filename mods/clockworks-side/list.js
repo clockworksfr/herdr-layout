@@ -5,18 +5,20 @@ import { agents, focused, home, layoutOptions, machines, panes, run, setAgentOrd
 import {
   FILTERS, STATES, activeSpaces, buildTree, countStates, duration, filterTree, flatten, forYou, mostUrgent, newsOf, pruneRead,
 } from "./logic.js";
-import { arrange, colorOf, foldGroup } from "./groups.js";
+import { arrange, colorOf, foldGroup, madeSince, putSpace, randomIcon } from "./groups.js";
 import { READ, openJournal } from "./panel.js";
 import { Prober } from "./probe.js";
 import { terminalsBySpace, terminalsMode } from "./shells.js";
 import { SidebarDrag } from "./drag.js";
-import { SpaceFacts, changeGroups, currentGroups, groupLabel, groupTile, looks, markFill, openGroupEditor, openGroupMenu, spaceLabel, spaceMark } from "./spaces.js";
+import { SpaceFacts, changeGroups, currentGroups, groupLabel, groupTile, looks, markFill, openGroupEditor, openGroupMenu, setLook, spaceLabel, spaceMark } from "./spaces.js";
 import { Updates } from "./updates.js";
 import { icon } from "./menus.js";
-import { chevron, quiet, stateColor, stateIcon, text } from "./ui.js";
+import { chevron, iconButton, quiet, stateColor, stateIcon, text } from "./ui.js";
 
 const COUNTERS_IN_LINE = 320; // px: the narrowest list where the four labels fit side by side
 const SHOWN_ASKS = 3, SHOWN_DONES = 2; // before "For you" folds the rest
+const ASK = 76, DONE = 36, MORE = 24, CARD_GAP = 4, CARDS_MAX = 360; // px: the heights in "For you"
+const MAKING = 10000; // ms a new space is waited for, to put it in its group
 // Each level starts one step further: space, agent, subagent. A group's spaces start at INSET.
 const PAD = 8, STEP = 13, INSET = 14;
 const LABELLED = new Set(["ask", "mute", "done"]); // states written out next to the time
@@ -41,6 +43,7 @@ export class SideList {
     this.filter = null;
     this.active = new Set();
     this.more = false;
+    this.making = null; // { group, before, until }: a space asked for in a group, not there yet
     // The times on screen.
     if (live) cx.timer.every(30000, cx => {
       this.forget();
@@ -60,8 +63,30 @@ export class SideList {
     cx.notify();
   }
 
+  // A new space in a group. `run` gives no id back: adopt() knows it when it shows up.
+  newSpace(group, cx) {
+    if (this.making && Date.now() < this.making.until) return; // a double click makes one
+    const before = new Set(spaces().map(s => s.id));
+    run("space.new");
+    this.making = { group, before, until: Date.now() + MAKING };
+    this.filter = null; // it has no agent yet: a counter would hide it
+    cx.notify();
+  }
+
+  adopt(sp, now) {
+    if (!this.making) return;
+    const { group, before, until } = this.making, made = madeSince(sp, before);
+    if (!made && now < until) return;
+    this.making = null;
+    const groups = currentGroups();
+    if (!made || now >= until || !groups.some(g => g.id === group)) return;
+    setLook(made.id, { icon: randomIcon(groups, looks()) });
+    changeGroups(all => foldGroup(putSpace(all, made.id, group), group, false));
+  }
+
   model() {
     const now = Date.now(), sp = spaces(), all = terminals();
+    this.adopt(sp, now);
     const subs = this.prober.track(all, now);
     const tree = buildTree({ spaces: sp, agents: agents(), terminals: all, panes: panes(), subs, logs: this.prober.logs, read: shared(READ) ?? {}, now });
     this.active = activeSpaces(tree, this.active, now);
@@ -122,10 +147,14 @@ export class SideList {
     const shownDones = this.more ? dones : dones.slice(0, SHOWN_DONES);
     const hidden = asks.length + dones.length - shownAsks.length - shownDones.length;
     const time = n => n.at ? duration(now - n.at) : "";
-    return v_flex().id("for-you").flex_none().max_h(this.more ? 360 : 340).mx(8).mb(8).gap(4).overflow_y_scrollbar().mode("hover")
-      .children(shownAsks.map(n => v_flex().id(`ask-${n.key}`).flex_none().px(12).py(10).gap(7).rounded(10).bg(`${t.blocked}22`)
+    const lines = shownAsks.length + shownDones.length, more = hidden > 0 || this.more;
+    const tall = shownAsks.length * ASK + shownDones.length * DONE + (more ? MORE : 0) + (lines + (more ? 1 : 0) - 1) * CARD_GAP;
+    // An area that scrolls takes all the height it may have, not its content's: only when it overflows.
+    return v_flex().id("for-you").flex_none().mx(8).mb(8).gap(CARD_GAP)
+      .when(tall > CARDS_MAX, el => el.h(CARDS_MAX).overflow_y_scrollbar().mode("hover"))
+      .children(shownAsks.map(n => v_flex().id(`ask-${n.key}`).flex_none().h(ASK).px(12).py(10).gap(7).rounded(10).bg(`${t.blocked}22`)
         .cursor_pointer().on_click(() => this.open(n))
-        .child(h_flex().items_center().gap(8).child(stateIcon(t, "ask", 15))
+        .child(h_flex().h(21).items_center().gap(8).child(stateIcon(t, "ask", 15))
           .child(text().flex_1().font_semibold().text_color(t.foreground).child(n.title))
           .child(div().flex_none().text_size(11.5).text_color(t.blocked).child(time(n))))
         .child(h_flex().items_center().justify_between().gap(10)
@@ -134,12 +163,12 @@ export class SideList {
           .child(h_flex().id(`ask-open-${n.key}`).flex_none().h(28).px(12).items_center().rounded(7).bg(t.blocked).text_color(t.chrome)
             .text_size(12.5).font_semibold().cursor_pointer().hover(s => s.opacity(0.88))
             .on_click((_e, cx) => { cx.stop_propagation(); this.open(n); }).child("Open")))))
-      .children(shownDones.map(n => h_flex().id(`done-${n.key}`).flex_none().h(36).px(12).gap(8).items_center().rounded(10).bg(`${t.ansi10}14`)
+      .children(shownDones.map(n => h_flex().id(`done-${n.key}`).flex_none().h(DONE).px(12).gap(8).items_center().rounded(10).bg(`${t.ansi10}14`)
         .cursor_pointer().hover(s => s.bg(`${t.ansi10}24`)).on_click(() => this.open(n))
         .child(stateIcon(t, "done", 15))
         .child(text().flex_1().font_semibold().text_color(t.foreground).child(n.title))
         .child(text().flex_none().max_w(140).text_size(11.5).text_color(t.ansi10).child([n.spaceName, time(n)].filter(Boolean).join(" · ")))))
-      .when(hidden > 0 || this.more, el => el.child(h_flex().id("for-you-more").flex_none().h(24).px(12).items_center().rounded(7)
+      .when(more, el => el.child(h_flex().id("for-you-more").flex_none().h(MORE).px(12).items_center().rounded(7)
         .text_size(11.5).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => { this.more = !this.more; cx.notify(); })
         .child(this.more ? "Show less" : `and ${hidden} more`)));
@@ -339,7 +368,9 @@ export class SideList {
       .child(groupTile(g, t))
       .child(text().flex_1().text_size(13).font_semibold().text_color(t.foreground).child(label))
       // A folded group still says what is most urgent in it.
-      .when(!open && Boolean(g.state), el => el.child(stateIcon(t, g.state, 14))).child(chevron(t, open)));
+      .when(!open && Boolean(g.state), el => el.child(stateIcon(t, g.state, 14)))
+      .child(iconButton(t, `new-space-${g.id}`, "plus", "New space in this group", (_e, cx) => this.newSpace(g.id, cx), 22))
+      .child(chevron(t, open)));
   }
 
   // What is dragged, beside the pointer.

@@ -399,6 +399,42 @@ test("edit window: a new group needs a name; one dissolved meanwhile isn't made 
   assert.equal(gone.groups().length, 4);
 });
 
+test("a new space's icon: one nobody has, while there are some", () => {
+  const all = G.ICONS.map(([id]) => id), looks = Object.fromEntries(all.slice(2).map(id => [id, { icon: id }]));
+  assert.equal(G.randomIcon([{ icon: all[0] }], looks, () => 0.99), all[1]);
+  assert.equal(G.randomIcon([{ icon: all[0] }, { icon: all[1] }], looks, () => 0), all[0]);
+});
+
+test("new space in a group: made once, put there with an icon, the group opened", async () => {
+  const { view, fixture, draw, calls, groups } = await show("groups-folded:list");
+  const sp = fixture.spaces(), size = sp.length, was = sp.find(s => s.active), find = id => groups().find(g => g.id === id);
+  const add = (id, active) => sp.push({ ...was, id, name: id, tabs: [], active });
+  try {
+    byId(draw(), "new-space-garden").on.on_click({}, cx);
+    byId(draw(), "new-space-garden").on.on_click({}, cx);
+    assert.deepEqual(calls(), [["space.new", undefined]]);
+    add("elsewhere", false);
+    draw();
+    assert.ok(!find("garden").spaces.includes("elsewhere"), "one that isn't shown is not it");
+    was.active = false;
+    add("fresh", true);
+    const el = draw();
+    assert.deepEqual(find("garden").spaces, ["veggies", "fresh"]);
+    assert.equal(find("garden").folded, false);
+    assert.ok(byId(el, "space-fresh"));
+    const { icon } = fixture.shared("clockworks.looks").fresh;
+    assert.ok(G.ICONS.some(([id]) => id === icon) && !["globe", "leaf", "server", "flask", "beer", "map"].includes(icon));
+    assert.equal(view.list.making, null);
+    // Never came: a space made later by other means stays out.
+    byId(draw(), "new-space-labs").on.on_click({}, cx);
+    view.list.making.until = 0;
+    sp.at(-1).active = false;
+    add("later", true);
+    draw();
+    assert.deepEqual(find("labs").spaces, ["sandbox"]);
+  } finally { sp.length = size; was.active = true; }
+});
+
 test("the icons, each with its picture", () => {
   const dir = new URL("../mods/clockworks-side/icons/groups/", import.meta.url);
   assert.deepEqual(readdirSync(dir).sort(), G.ICONS.map(([n]) => `${n}.svg`).sort());

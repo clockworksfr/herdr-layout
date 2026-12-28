@@ -105,6 +105,16 @@ export function newLook(groups) {
   return { color: free(PALETTE, "color"), icon: free(ICONS, "icon") };
 }
 
+// An icon at random for a space made in a group: one no space or group shows yet, while there are some.
+export function randomIcon(groups, looks, random = Math.random) {
+  const used = new Set([...groups, ...Object.values(looks)].map(x => x.icon));
+  const free = ICONS.filter(([id]) => !used.has(id)), list = free.length ? free : ICONS;
+  return list[Math.floor(random() * list.length)][0];
+}
+
+// The space that `space.new` made since `before` (ids): it says none, but shows it at once.
+export const madeSince = (spaces, before) => spaces.find(s => s.active && !before.has(s.id)) ?? null;
+
 // The color a space shows. `automatic`: the one it was given when it appeared.
 export const colorOf = (look, group, automatic) => look?.color ?? group?.color ?? automatic;
 

@@ -75,6 +75,7 @@ Without this step the footer shows "not set up" and everything else works.
 
 A new installation has none. Click *New group* under the list, or right-click a space > *Group*.
 
+- **New space in a group**: the *+* on its header. The space gets a random icon; change it in its menu.
 - **Sort**: drag a space onto a group or between its spaces. Drop it on *Remove from group* to take it out. Drag a group's header to move the group. A folded group opens if you wait over it.
 - **Change**: right-click a group to edit, fold or ungroup it. Ungrouping never closes a space.
 - **Colors**: a space takes its group's color until you pick one for it in its menu; the last swatch gives the group's back.

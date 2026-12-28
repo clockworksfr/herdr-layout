@@ -12,7 +12,7 @@ Herdr's `main` layout with a different sidebar, 330px wide (60px as a rail). Dar
 - **Counters**: four 50px tiles, "Needs you", "Working", "Quiet", "Done": an 18px semibold number over an 11px label; two lines of two under 320px. "Needs you" is filled with `blocked` when it isn't 0.
 - **Cards**: up to 3 red-tinted cards for agents waiting for an answer (title, time, space and message, an "Open" button), up to 2 green-tinted 36px rows for finished ones, then "and N more".
 - **Spaces without a group** come first, then the groups.
-- **Group header**: 34px, tinted with the group's color (alpha `14`), a 22px icon tile, a 13px semibold name, a chevron. Folded, it also shows the icon of the most urgent state inside. Its spaces are indented under a 1.5px line in the group's color.
+- **Group header**: 34px, tinted with the group's color (alpha `14`), a 22px icon tile, a 13px semibold name, a "+" button, a chevron. Folded, it also shows the icon of the most urgent state inside. Its spaces are indented under a 1.5px line in the group's color.
 - **Space title**: 28px with 8px above it, 13px semibold, always lighter than its agents (alpha `cc` at rest); before it a 9px square, the picked icon, or the name's own emoji; after it the branch and ahead/behind.
 - **Agent row**: 26px, 12.5px regular, one 13px step further than its space: state icon, title, state and time. While it works, a second 11.5px line says what it is doing (43px in all).
 - **Subagent row**: 12px, one more 13px step, joined to its parent by a thin line.
@@ -26,7 +26,7 @@ Herdr's `main` layout with a different sidebar, 330px wide (60px as a rail). Dar
 
 - **States**, most urgent first: blocked = "Needs you", `blocked` color; working = "Working", a turning ring, `working`; waiting for its subagents = "Waiting on subagents", an hourglass, not counted; quiet = "Quiet", `ansi12`, working but nothing written for 5 minutes; done = "Done", `ansi10`; idle = "Idle", muted.
 - **Click** a counter: only that state, with the groups that match open. Click it again to go back. The person's folds don't change.
-- **Click** a space: select it. An agent: `pane.focus`. Claude Code's own subagent: its journal, reusing the tab's journal pane. A group header: fold.
+- **Click** a space: select it. An agent: `pane.focus`. Claude Code's own subagent: its journal, reusing the tab's journal pane. A group header: fold; its "+": `space.new`, then the space that shows up goes into the group with a random unused icon.
 - **Hover** an agent: a pin button, and a chevron if it has subagents.
 - **Right-click** a space: rename, worktrees, group, color, icon, close. A group: edit, fold, ungroup (its spaces stay open).
 - **Drag** a space or a group (after 4px): a label follows the pointer, the original dims to 35%, a 3px line with a ring at its left end shows where it lands. Over a group's header the whole group lights up, and a folded one opens after 600ms for this drag only. A dashed "Remove from group" target shows under the list while a grouped space is dragged. No line means that letting go changes nothing. Near the top or bottom edge the list scrolls. Letting go outside the list, or leaving the window, cancels.

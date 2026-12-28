@@ -44,6 +44,8 @@ Observés le 28/12/2026, Herdr core 0.1.23 :
 - Un `isFork` commence par la conversation de son parent : pas de consigne à montrer.
 - `parentAgentId` y donne le parent d’un sous-agent imbriqué.
 - Le `done` du thème est bleu, trop proche de Quiet : le mod prend `ansi10` (vert).
+- Une zone `overflow_y_scrollbar` avec `max_h` prend toute cette hauteur, même presque vide : ne la rendre défilante que si le contenu déborde (`cards`, `SidebarMenu`).
+- `run("space.new")` ne rend pas d’id : `adopt`, dans `list.js`, prend l’espace actif inconnu avant l’appel.
 
 Non vérifiés ici :
 

@@ -96,6 +96,17 @@ test("For you: gone when there is nothing, capped when there is a lot", async ()
   assert.equal(byId((await show("empty:list")).draw(), "for-you"), undefined);
 });
 
+test("For you: as tall as its cards, scrolls only past its limit", async () => {
+  const one = byId((await show("full:list")).draw(), "for-you");
+  assert.equal(one.set.overflow_y_scrollbar, undefined);
+  assert.equal(one.set.h ?? one.set.max_h, undefined);
+  const { draw } = await show("many:list");
+  assert.equal(byId(draw(), "for-you").set.overflow_y_scrollbar, undefined, "folded, everything fits");
+  byId(draw(), "for-you-more").on.on_click({}, cx);
+  const all = byId(draw(), "for-you").set;
+  assert.deepEqual([all.h, all.overflow_y_scrollbar], [360, true]);
+});
+
 test("rail: one cell per space with its most urgent state", async () => {
   const { draw, calls } = await show("rail:list");
   const el = draw();
