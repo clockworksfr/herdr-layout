@@ -7,7 +7,7 @@ Version 2.0 (see LICENSE). Changes:
 - spaces.js: the space list was rewritten; git facts, colors, machines and
   reconnection are kept, automatic reordering of worktree spaces is removed;
   dragging moved to drag.js.
-- menus.js, sidebar.js: labels in French, wider defaults, menus for groups.
+- menus.js, sidebar.js: wider defaults, menus for groups.
 - logic.js: agent titles follow the shipped rules; the rest is new.
 - main.js, list.js, ui.js, probe.js, probe.sh, journal.js, journal.sh, quota.sh, panel.js,
   groups.js, editor.js, drag.js, rich.js, icons/: new (some pictures: see below).

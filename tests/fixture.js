@@ -13,8 +13,8 @@ const S = (id, title, extra = {}) => ({
   tabs: [{ id: `tab-${id}`, index: 1, name: "1", named: false, active: true, status: null, panes: 1 }], ...extra,
 });
 let list = name === "empty" ? [] : [
-  S("carnet", "Carnet", { active: name !== "resting" }), S("vitrine", "Vitrine"), S("board", "tableau-de-bord"), S("recettes", "recettes"),
-  S("cartes", "jeu-de-cartes", { active: name === "resting" }), S("potager", "🍀 Potager"), S("stockage", "Stockage"), S("scripts", "Scripts"), S("atelier", "Atelier"), S("sable", "bac-a-sable"),
+  S("notebook", "Notebook", { active: name !== "resting" }), S("storefront", "Storefront"), S("board", "dashboard"), S("recipes", "recipes"),
+  S("cards", "card-game", { active: name === "resting" }), S("veggies", "🍀 Veggies"), S("storage", "Storage"), S("scripts", "Scripts"), S("workshop", "Workshop"), S("sandbox", "sandbox"),
 ];
 if (name.endsWith("machines")) list.push(S("vps/web", "web", { machine: "vps" }));
 const agent = (address, space, title, status, since, extra = {}) => ({
@@ -22,24 +22,24 @@ const agent = (address, space, title, status, since, extra = {}) => ({
   app: "claude-code", program: claude, title, pane_name: null, seq: 1, pinned: false, focused: false, ...extra,
 });
 const A = list.length ? [
-  agent("t1", "carnet", "✳ Refonte du site", "working", min(4), { focused: name !== "resting" }),
-  agent("t2", "carnet", "✳ Alerte de sauvegarde", "idle", day(5), { pinned: name === "pinned" }),
-  agent("t3", "vitrine", "✳ Formulaire de contact", name === "calm" ? "idle" : "blocked", name === "calm" ? day(1) : min(2)),
-  agent("t4", "board", "✳ Import des relevés", "working", min(12)),
-  agent("t5", "board", "✳ Graphiques du mois", "idle", day(5)),
-  agent("t6", "recettes", "✳ Idées pour l’accueil", "done", min(8)),
-  agent("t7", "cartes", "✳ Équilibrage des règles", "idle", day(4)),
-  agent("t8", "potager", "✳ Mise à jour du contenu", "idle", day(3)),
-  agent("t9", "stockage", "✳ Nettoyage des copies", "idle", null),
-  agent("ta", "scripts", "✳ Raccourcis du menu", name === "many" ? "done" : "idle", day(2)),
-  ...(name === "many" ? ["b", "c", "d", "e"].flatMap(x => [agent(`t${x}`, "stockage", `✳ Bloqué ${x}`, "blocked", min(9)), agent(`u${x}`, "stockage", `✳ Fini ${x}`, "done", min(30))]) : []),
-  ...(name.endsWith("machines") ? [agent("vps/t1", "vps/web", "✳ Déploiement", "working", min(3))] : []),
+  agent("t1", "notebook", "✳ Site redesign", "working", min(4), { focused: name !== "resting" }),
+  agent("t2", "notebook", "✳ Backup alert", "idle", day(5), { pinned: name === "pinned" }),
+  agent("t3", "storefront", "✳ Contact form", name === "calm" ? "idle" : "blocked", name === "calm" ? day(1) : min(2)),
+  agent("t4", "board", "✳ Statement import", "working", min(12)),
+  agent("t5", "board", "✳ Monthly charts", "idle", day(5)),
+  agent("t6", "recipes", "✳ Home page ideas", "done", min(8)),
+  agent("t7", "cards", "✳ Rule balancing", "idle", day(4)),
+  agent("t8", "veggies", "✳ Content update", "idle", day(3)),
+  agent("t9", "storage", "✳ Old copies cleanup", "idle", null),
+  agent("ta", "scripts", "✳ Menu shortcuts", name === "many" ? "done" : "idle", day(2)),
+  ...(name === "many" ? ["b", "c", "d", "e"].flatMap(x => [agent(`t${x}`, "storage", `✳ Blocked ${x}`, "blocked", min(9)), agent(`u${x}`, "storage", `✳ Finished ${x}`, "done", min(30))]) : []),
+  ...(name.endsWith("machines") ? [agent("vps/t1", "vps/web", "✳ Deployment", "working", min(3))] : []),
 ] : [];
 // Everything at rest but the first space, with long titles: what the list looks like most of the time.
 const quiet = /^(quiet|drag)/.test(name);
 if (quiet) A.forEach((a, i) => {
-  if (a.space === "carnet") return;
-  Object.assign(a, { status: "idle", since: a.since ?? day(9) }, i % 2 ? { title: `${a.title} et tout ce qui reste à vérifier avant la mise en ligne` } : {});
+  if (a.space === "notebook") return;
+  Object.assign(a, { status: "idle", since: a.since ?? day(9) }, i % 2 ? { title: `${a.title} and everything left to check before it goes live` } : {});
   a.since = Math.min(a.since, min(180 + i * 400));
 });
 const rec = (state, title) => ({ app: "claude-code", state, title });
@@ -49,21 +49,21 @@ const T = A.map(a => ({
 }));
 const term = id => T.find(t => t.address === id) ?? {};
 if (A.length && name !== "norecords") {
-  term("t1").records = { a1111111111111111: rec("working", "Inspecter les sauvegardes"), a2222222222222222: rec("working", "Relire la maquette"), b33333333: rec("working", "Serveur de dev") };
-  if (!quiet) term("t4").records = { a4444444444444444: rec("working", "Tester l’API sandbox") };
-  if (!quiet) T.push({ address: "th", state: "live", parent: "t6", status: "working", report: { app: "codex", state: "working", msg: "Compile le projet" }, program: { ...claude, name: "Codex" }, name: "assistant hc run", status_ms: min(2), labels: {} });
+  term("t1").records = { a1111111111111111: rec("working", "Inspect the backups"), a2222222222222222: rec("working", "Review the mockup"), b33333333: rec("working", "Dev server") };
+  if (!quiet) term("t4").records = { a4444444444444444: rec("working", "Test the sandbox API") };
+  if (!quiet) T.push({ address: "th", state: "live", parent: "t6", status: "working", report: { app: "codex", state: "working", msg: "Building the project" }, program: { ...claude, name: "Codex" }, name: "hc run helper", status_ms: min(2), labels: {} });
 }
-term("t3").report = { app: "claude-code", state: "blocked", msg: "veut lancer « docker ps »" };
+term("t3").report = { app: "claude-code", state: "blocked", msg: "wants to run “docker ps”" };
 
 export const logs = {
-  t1: { at: min(3), phase: "ended", activity: "Lance un sous-agent" },
-  t4: { at: min(6), phase: "delegated", activity: "Lance un sous-agent" },
-  "t1:a1111111111111111": { at: min(0), phase: "busy", activity: "Lit les journaux de la nuit" },
-  "t1:a2222222222222222": { at: min(1), phase: "busy", activity: "Lit build.py" },
-  "t4:a4444444444444444": { at: min(6), phase: "busy", activity: "Lance les tests" },
+  t1: { at: min(3), phase: "ended", activity: "Starting a subagent" },
+  t4: { at: min(6), phase: "delegated", activity: "Starting a subagent" },
+  "t1:a1111111111111111": { at: min(0), phase: "busy", activity: "Reading last night’s logs" },
+  "t1:a2222222222222222": { at: min(1), phase: "busy", activity: "Reading build.py" },
+  "t4:a4444444444444444": { at: min(6), phase: "busy", activity: "Running the tests" },
 };
 export const memory = A.length && name !== "norecords" ? {
-  "t1:a5555555555555555": { address: "t1", id: "a5555555555555555", title: "Statut des dépôts", parent: null, state: "done", startedAt: min(4), goneAt: min(2), doneAt: min(2) },
+  "t1:a5555555555555555": { address: "t1", id: "a5555555555555555", title: "Repo status", parent: null, state: "done", startedAt: min(4), goneAt: min(2), doneAt: min(2) },
   "t1:a1111111111111111": { startedAt: min(3) }, "t1:a2222222222222222": { startedAt: min(1) }, "t4:a4444444444444444": { startedAt: min(11) },
 } : {};
 
@@ -74,23 +74,23 @@ export const theme = () => ({
   selected: "#ffffff17", unknown: "#696a6d", working: "#e5c07b",
 });
 const width = name.endsWith("rail") ? 60 : name.endsWith("narrow") ? 200 : 330;
-const menu = { "menu-space": { menu: "space", space: "carnet" }, "menu-machines": { menu: "machines" },
-  "groups-menu": { menu: "space", space: "vitrine" }, "groups-menu-group": { menu: "space", space: "vitrine" },
-  "groups-menu-color": { menu: "space", space: "vitrine" }, "groups-menu-icon": { menu: "space", space: "vitrine" },
-  "groups-menu-head": { menu: "group", group: "projets" }, "groups-edit": { menu: "group-edit", group: "projets" },
-  "groups-new": { menu: "group-edit", space: "carnet" }, "groups-gone": { menu: "group-edit", group: "nope" } }[name];
+const menu = { "menu-space": { menu: "space", space: "notebook" }, "menu-machines": { menu: "machines" },
+  "groups-menu": { menu: "space", space: "storefront" }, "groups-menu-group": { menu: "space", space: "storefront" },
+  "groups-menu-color": { menu: "space", space: "storefront" }, "groups-menu-icon": { menu: "space", space: "storefront" },
+  "groups-menu-head": { menu: "group", group: "projects" }, "groups-edit": { menu: "group-edit", group: "projects" },
+  "groups-new": { menu: "group-edit", space: "notebook" }, "groups-gone": { menu: "group-edit", group: "nope" } }[name];
 export const menuPart = /^groups-menu-(group|color|icon)$/.exec(name)?.[1] ?? null;
 // A drag under way, as drag.js keeps it.
 const held = (kind, id, over, y) => ({ on: true, pressed: { kind, id }, over, at: { x: 120, y, width: 330, height: 820 } });
 export const dragging = {
-  "drag-space": held("space", "board", { kind: "beside", id: "vitrine", after: false }, 372),
-  "drag-folded": held("space", "carnet", { kind: "into", id: "maison", after: false }, 382),
-  "drag-into": held("space", "carnet", { kind: "into", id: "jardin", after: false }, 630),
-  "drag-out": held("space", "recettes", { kind: "out", after: false }, 770),
-  "drag-group": held("group", "projets", { kind: "order", id: "maison", after: false }, 700),
+  "drag-space": held("space", "board", { kind: "beside", id: "storefront", after: false }, 372),
+  "drag-folded": held("space", "notebook", { kind: "into", id: "homelab", after: false }, 382),
+  "drag-into": held("space", "notebook", { kind: "into", id: "garden", after: false }, 630),
+  "drag-out": held("space", "recipes", { kind: "out", after: false }, 770),
+  "drag-group": held("group", "projects", { kind: "order", id: "homelab", after: false }, 700),
 }[name] ?? null;
 export const filter = { "filter-ask": "ask", "filter-run": "run", "filter-groups": "ask" }[name] ?? null;
-export const props = () => ({ part, overlay: "o1", ...(part === "journal" && { tab: "tab-carnet" }), ...menu });
+export const props = () => ({ part, overlay: "o1", ...(part === "journal" && { tab: "tab-notebook" }), ...menu });
 export const layout = () => ({ id: "root", children: [{ id: "sidebar", size: { px: width } }] });
 export const layoutOptions = () => ({
   activity_line: name !== "plain", helpers: name === "folded" ? "folded" : "show", space_marks: name.endsWith("letters") ? "letter" : "color", sidebar_button: "rail",
@@ -98,7 +98,7 @@ export const layoutOptions = () => ({
 export const spaces = () => list;
 export const agents = () => A;
 export const terminals = () => T;
-const panel = name.startsWith("journal") ? [{ pane: "p-journal", terminal: null, mod: "clockworks-side", tab: "tab-carnet", title: "clockworks-side", name: null, focused: false, zoomed: false }] : [];
+const panel = name.startsWith("journal") ? [{ pane: "p-journal", terminal: null, mod: "clockworks-side", tab: "tab-notebook", title: "clockworks-side", name: null, focused: false, zoomed: false }] : [];
 export const panes = () => [...panel, ...A.map(a => ({ pane: a.pane, terminal: a.address, tab: a.tab, title: a.title, program: claude, cwd: `${P}/${a.space}`, focused: a.focused, status: a.status }))];
 export const focused = () => null;
 export const machines = () => [{ name: null, layout: "ready" }, ...(name.endsWith("machines") ? [{ name: "vps", layout: "ready" }] : [])];
@@ -109,36 +109,36 @@ export const keys = () => [{ section: "global", keys: "ctrl-shift-p", action: "a
 export const settings = () => ({ zoom: 1 });
 // A finished subagent, or one still running, as journal.sh prints it.
 const said = (n, type, content, stop_reason) => JSON.stringify({ type, uuid: `u${n}`, timestamp: new Date(min(5) + n * 1000).toISOString(), message: { content, stop_reason } });
-const asked = said(0, "user", "Vérifie que chaque sauvegarde de la nuit est complète.\n\n**Ne supprime rien.**");
+const asked = said(0, "user", "Check that every backup of the night is complete.\n\n**Delete nothing.**");
 const steps = [
   asked,
-  said(1, "assistant", [{ type: "text", text: "Je regarde d’abord la liste des sauvegardes." }], "tool_use"),
-  said(2, "assistant", [{ type: "tool_use", id: "c1", name: "Bash", input: { command: "ls -l /srv/backups", description: "Liste les sauvegardes" } }], "tool_use"),
-  said(3, "user", [{ type: "tool_result", tool_use_id: "c1", content: "lundi.tar\nmardi.tar\nmercredi.tar\njeudi.tar\nvendredi.tar" }]),
-  said(4, "assistant", [{ type: "tool_use", id: "c2", name: "Read", input: { file_path: "/srv/backups/logs/2026/12/nuit.log" } }], "tool_use"),
+  said(1, "assistant", [{ type: "text", text: "I’ll look at the list of backups first." }], "tool_use"),
+  said(2, "assistant", [{ type: "tool_use", id: "c1", name: "Bash", input: { command: "ls -l /srv/backups", description: "List the backups" } }], "tool_use"),
+  said(3, "user", [{ type: "tool_result", tool_use_id: "c1", content: "monday.tar\ntuesday.tar\nwednesday.tar\nthursday.tar\nfriday.tar" }]),
+  said(4, "assistant", [{ type: "tool_use", id: "c2", name: "Read", input: { file_path: "/srv/backups/logs/2026/12/night.log" } }], "tool_use"),
 ];
 const over = [
-  said(5, "user", [{ type: "tool_result", tool_use_id: "c2", is_error: true, content: "Fichier introuvable" }]),
-  said(6, "assistant", [{ type: "text", text: "Les cinq sauvegardes sont là.\n\nLe journal de la nuit manque." }], "end_turn"),
+  said(5, "user", [{ type: "tool_result", tool_use_id: "c2", is_error: true, content: "File not found" }]),
+  said(6, "assistant", [{ type: "text", text: "All five backups are there.\n\nThe night’s log is missing." }], "end_turn"),
 ];
 // Every kind of tool, output and Markdown, some of it badly formed.
 const tool = (n, id, tool, input, content, failed = false) => [said(n, "assistant", [{ type: "tool_use", id, name: tool, input }], "tool_use"),
   ...(content === null ? [] : [said(n, "user", [{ type: "tool_result", tool_use_id: id, is_error: failed, content }])])];
-const RESULT = `## Bilan
+const RESULT = `## Summary
 
-Les **trois correctifs** sont en place, et \`npm test\` passe.
+The **three fixes** are in, and \`npm test\` passes.
 
-1. Le délai vient de \`settings.timeout\`, plus d’une constante.
-2. Un échec est réessayé **deux fois** au plus.
-   - la seconde attente est doublée
-   - \`AbortError\` n’est jamais réessayé
+1. The timeout comes from \`settings.timeout\`, no longer from a constant.
+2. A failure is retried **twice** at most.
+   - the second wait is doubled
+   - \`AbortError\` is never retried
 
-| Fichier | Changement | Lignes |
+| File | Change | Lines |
 |---|---|---:|
-| \`src/api/client.js\` | Délai et nouvel essai | 24 |
-| \`tests/client.test.js\` | Trois cas de plus | 41 |
+| \`src/api/client.js\` | Timeout and retry | 24 |
+| \`tests/client.test.js\` | Three more cases | 41 |
 
-> À relire : le délai par défaut passe de 10 à 30 s.
+> To review: the default timeout goes from 10 to 30 s.
 
 \`\`\`js
 // Doubled each time, never past a minute.
@@ -152,21 +152,21 @@ export async function retry(call, { times = 2, wait = 500 } = {}) {
 }
 \`\`\`
 
-Voir [la doc](https://exemple.fr/doc) et ![schéma](https://exemple.fr/x.png). Un ** isolé et un \` seul restent tels quels.`;
+See [the docs](https://example.com/doc) and ![diagram](https://example.com/x.png). A lone ** and a single \` stay as they are.`;
 const richJournal = stamp => `@@ journal ${stamp} 0\n@@ meta\n${JSON.stringify({ description: "x", finished: true })}\n@@ head\n${richAsk}\n@@ tail\n${[richAsk,
-  said(1, "assistant", [{ type: "text", text: "Je commence par **lire le client**, puis je cherche qui appelle `request()`." }], "tool_use"),
+  said(1, "assistant", [{ type: "text", text: "I’ll start by **reading the client**, then look for what calls `request()`." }], "tool_use"),
   ...tool(2, "r1", "Read", { file_path: `${P}/app/src/api/client.js` }, "1  import { settings } from \"../settings.js\";\n2  const TIMEOUT = 10000; // error after this"),
   ...tool(3, "r2", "Grep", { pattern: "request\\(", path: `${P}/app/src` }, "src/api/client.js:12:export function request(url) {\nsrc/pages/home.js:40:  request(\"/me\")"),
-  ...tool(4, "r3", "Edit", { file_path: `${P}/app/src/api/client.js` }, "Le fichier a été modifié."),
-  ...tool(5, "r4", "Bash", { command: "cd app && git diff --stat | cat; git diff src/api/client.js", description: "Relit les changements" }, "diff --git a/src/api/client.js b/src/api/client.js\n@@ -1,4 +1,4 @@\n-const TIMEOUT = 10000;\n+const TIMEOUT = settings.timeout;"),
-  ...tool(6, "r5", "Bash", { command: "NODE_ENV=test npm test -- --grep 'client' > /tmp/out.log" }, "✖ client : délai dépassé\nTests: 1 failed, 11 passed\nvoir /tmp/out.log", true),
-  said(7, "user", "Garde aussi l’ancien nom de l’option, `delay`."),
-  ...tool(8, "r6", "WebFetch", { url: "https://developer.mozilla.org/fr/docs/Web/API/AbortSignal" }, "AbortSignal : interrompt une requête."),
-  ...tool(9, "r7", "mcp__sentry__search_issues", { query: "timeout client" }, "3 résultats"),
-  ...tool(10, "r8", "Agent", { description: "Vérifier les appels de request()", prompt: "…" }, "Aucun autre appel."),
-  ...tool(11, "r9", "Bash", { command: "npm test", description: "Relance les tests" }, "✔ client (12 tests)\nℹ pass 12\nℹ fail 0"),
+  ...tool(4, "r3", "Edit", { file_path: `${P}/app/src/api/client.js` }, "The file was updated."),
+  ...tool(5, "r4", "Bash", { command: "cd app && git diff --stat | cat; git diff src/api/client.js", description: "Review the changes" }, "diff --git a/src/api/client.js b/src/api/client.js\n@@ -1,4 +1,4 @@\n-const TIMEOUT = 10000;\n+const TIMEOUT = settings.timeout;"),
+  ...tool(6, "r5", "Bash", { command: "NODE_ENV=test npm test -- --grep 'client' > /tmp/out.log" }, "✖ client: timed out\nTests: 1 failed, 11 passed\nsee /tmp/out.log", true),
+  said(7, "user", "Keep the option’s old name too, `delay`."),
+  ...tool(8, "r6", "WebFetch", { url: "https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" }, "AbortSignal: aborts a request."),
+  ...tool(9, "r7", "mcp__sentry__search_issues", { query: "timeout client" }, "3 results"),
+  ...tool(10, "r8", "Agent", { description: "Check the calls to request()", prompt: "…" }, "No other call."),
+  ...tool(11, "r9", "Bash", { command: "npm test", description: "Run the tests again" }, "✔ client (12 tests)\nℹ pass 12\nℹ fail 0"),
   said(12, "assistant", [{ type: "text", text: RESULT }], "end_turn")].join("\n")}\n`;
-const richAsk = said(0, "user", "# Fiabiliser le client\n\nDans `src/api/client.js` :\n- lire le délai dans les **réglages**\n- réessayer une fois en cas d’échec\n\nNe change pas l’API publique.");
+const richAsk = said(0, "user", "# Make the client reliable\n\nIn `src/api/client.js`:\n- read the timeout from the **settings**\n- retry once after a failure\n\nDon’t change the public API.");
 export const journal = (done, stamp = done ? "2:2" : "1:1") => name === "journal-missing" ? "@@ missing\n"
   : name === "journal-rich" ? richJournal(stamp)
   : `@@ journal ${stamp} ${name === "journal-cut" ? 1 : 0}\n@@ meta\n${JSON.stringify({ description: "x", finished: done })}\n@@ head\n${asked}\n@@ tail\n${[...steps, ...(done ? over : [])].join("\n")}\n`;
@@ -177,16 +177,16 @@ if (/groups|quiet|drag/.test(name)) {
   const folded = name === "groups-folded" || name === "drag-folded" || name === "filter-groups";
   const group = (id, title, color, icon, spaces) => ({ id, name: title, color, icon, folded, spaces });
   store.set("clockworks.groups", name === "groups-broken" ? { groups: [null, 3, { id: 4 }, { id: "ok", name: 5, color: "pink", spaces: "x" }] } : { version: 1, groups: [
-    group("projets", "Projets", "ansi4", "globe", ["vitrine", "recettes", "board", "cartes", "closed-long-ago", ...(name === "groups-machines" ? ["vps/web"] : [])]),
-    group("jardin", "Jardin", "ansi2", "leaf", ["potager"]),
-    group("maison", "Maison", "ansi3", "server", ["scripts", "stockage", "atelier"]),
-    group("essais", "Essais", "ansi5", "flask", ["sable"]),
-    ...(name === "groups-machines" ? [group("empty", "🧪 Vide", "ansi1", "case", [])] : []),
+    group("projects", "Projects", "ansi4", "globe", ["storefront", "recipes", "board", "cards", "closed-long-ago", ...(name === "groups-machines" ? ["vps/web"] : [])]),
+    group("garden", "Garden", "ansi2", "leaf", ["veggies"]),
+    group("homelab", "Home", "ansi3", "server", ["scripts", "storage", "workshop"]),
+    group("labs", "Labs", "ansi5", "flask", ["sandbox"]),
+    ...(name === "groups-machines" ? [group("empty", "🧪 Empty", "ansi1", "case", [])] : []),
   ] });
   store.set("space.colors", Object.fromEntries(list.map((s, i) => [s.id, ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"][i % 6]])));
-  store.set("clockworks.looks", { recettes: { icon: "beer" }, cartes: { icon: "map", color: "ansi1" } });
+  store.set("clockworks.looks", { recipes: { icon: "beer" }, cards: { icon: "map", color: "ansi1" } });
 }
-if (name.startsWith("journal")) store.set("clockworks.journals", { "tab-carnet": { id: shownSub, address: "t1", title: name === "journal-run" ? "Inspecter les sauvegardes" : "Statut des dépôts" } });
+if (name.startsWith("journal")) store.set("clockworks.journals", { "tab-notebook": { id: shownSub, address: "t1", title: name === "journal-run" ? "Inspect the backups" : "Repo status" } });
 if (name === "read" || name === "journal-read") store.set("clockworks.read", { "t1:a5555555555555555": NOW });
 export const journalText = part === "journal" && name !== "journal-wait" ? journal(name !== "journal-run") : null;
 export const shared = key => store.get(key);

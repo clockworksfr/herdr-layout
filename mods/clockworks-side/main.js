@@ -51,7 +51,7 @@ export default class ClockWorksSide extends View {
     return quiet(h_flex().id("clockworks-search").h(28).flex_1().min_w(0).items_center().justify_between().px(10).gap(8).rounded(7)
       .bg(t.hover).text_color(t.muted).hover(s => s.bg(t.selected).text_color(t.foreground)).cursor_pointer())
       .on_click(() => run("app.palette"))
-      .child(text().text_size(12.5).child("Rechercher ou lancer"))
+      .child(text().text_size(12.5).child("Search or run"))
       .when(Boolean(hint) && width >= 240, el => el.child(div().flex_none().text_size(11).text_color(t.muted).child(hint)));
   }
 
@@ -60,13 +60,13 @@ export default class ClockWorksSide extends View {
     const lights = mac && !window()?.fullscreen && window()?.titlebar === "none";
     if (narrow) return h_flex().size_full().pt(11).items_center().justify_center()
       .when(!lights, el => el.child(this.foldButton(t, true)));
-    const add = iconButton(t, "clockworks-new-space", "plus", "Nouveau space", () => run("space.new"), 28);
+    const add = iconButton(t, "clockworks-new-space", "plus", "New space", () => run("space.new"), 28);
     // macOS draws its window buttons over this row: the search keeps clear of them.
     return h_flex().size_full().pt(11).pl(lights ? 78 : 8).pr(8).gap(6).items_center().child(this.search(t, mac, width)).child(add);
   }
 
   foldButton(t, narrow, size = 26) {
-    const label = narrow ? "Déplier la barre" : sidebarMode() === "hide" ? "Masquer la barre" : "Replier la barre";
+    const label = narrow ? "Expand sidebar" : sidebarMode() === "hide" ? "Hide sidebar" : "Fold sidebar";
     return iconButton(t, "clockworks-fold", "sidebar", label, toggleSidebar, size);
   }
 
@@ -77,9 +77,9 @@ export default class ClockWorksSide extends View {
     const { app, mode } = updates();
     const waiting = Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading)));
     const list = [
-      iconButton(t, "clockworks-machines", machine ? "server" : "monitor", `Machine : ${machine ?? "cet ordinateur"}`,
+      iconButton(t, "clockworks-machines", machine ? "server" : "monitor", `Machine: ${machine ?? "this computer"}`,
         () => openOverlay({ mod: "clockworks-side", kind: "popup", width: 232, height: 320, props: { menu: "machines" } }), 22),
-      iconButton(t, "clockworks-settings", "settings", waiting ? "Réglages (mise à jour disponible)" : "Réglages", () => run("app.settings"), 22).relative()
+      iconButton(t, "clockworks-settings", "settings", waiting ? "Settings (update available)" : "Settings", () => run("app.settings"), 22).relative()
         .when(waiting, el => el.child(div().absolute().top(2).right(2).size(5).rounded_full().bg(t.accent))),
     ];
     return narrow ? list : [...list, this.foldButton(t, false, 22)];
@@ -87,15 +87,15 @@ export default class ClockWorksSide extends View {
 
   footer(t, narrow) {
     const now = Date.now(), quota = readQuota(this.quotaText, now);
-    const windows = [["5 h", quota.fiveHour], ["7 j", quota.sevenDay]];
+    const windows = [["5h", quota.fiveHour], ["7d", quota.sevenDay]];
     const tone = (w, usual) => ({ high: t.blocked, warn: t.working, none: t.dim })[quotaLevel(w.percent)] ?? usual;
     const about = ([label, w]) => w.percent !== null
-      ? `${label} : ${w.percent} % utilisés${w.left === null ? "" : `, remise à zéro dans ${timeLeft(w.left)}`}`
-      : `${label} : ${w.expired ? "fenêtre terminée, en attente d’un nouveau relevé" : "inconnu"}`;
+      ? `${label}: ${w.percent}% used${w.left === null ? "" : `, resets in ${timeLeft(w.left)}`}`
+      : `${label}: ${w.expired ? "window ended, waiting for new figures" : "unknown"}`;
     const tip = quota.known
-      ? ["Quota Claude", ...windows.map(about), quota.updatedAt && `Relevé il y a ${duration(now - quota.updatedAt)}`].filter(Boolean).join("\n")
-      : "Quota Claude inconnu : la statusline n’a encore rien écrit (voir le README du projet).";
-    const value = w => w.percent === null ? "–" : narrow ? String(w.percent) : `${w.percent} %`;
+      ? ["Claude Code limits", ...windows.map(about), quota.updatedAt && `Updated ${duration(now - quota.updatedAt)} ago`].filter(Boolean).join("\n")
+      : "Claude Code limits aren’t set up: see quota.sh in mods/clockworks-side.";
+    const value = w => w.percent === null ? "–" : narrow ? String(w.percent) : `${w.percent}%`;
 
     if (narrow) return v_flex().size_full().px(4).pt(5).items_center().border_t(1).border_color(t.border)
       .child(v_flex().id("quota-rail").items_center().tooltip(tip).children(windows.map(([label, w]) =>
@@ -110,7 +110,7 @@ export default class ClockWorksSide extends View {
           .when(w.percent !== null, el => el.child(div().h(5).w(`${Math.max(w.percent, 1)}%`).rounded(3).bg(tone(w, t.accent)).opacity(quota.old ? 0.5 : 1))))
         .child(h_flex().w(38).flex_none().justify_end().font_semibold().text_color(quota.old ? t.muted : tone(w, t.foreground)).child(value(w))))
       .child(side);
-    const left = !quota.known ? "non relevé" : quota.fiveHour.expired ? "terminée" : quota.fiveHour.left === null ? "" : `reste ${timeLeft(quota.fiveHour.left)}`;
+    const left = !quota.known ? "not set up" : quota.fiveHour.expired ? "ended" : quota.fiveHour.left === null ? "" : `${timeLeft(quota.fiveHour.left)} left`;
     return v_flex().size_full().px(14).pt(9).gap(2).border_t(1).border_color(t.border)
       .child(row(windows[0], h_flex().w(76).flex_none().justify_end().whitespace_nowrap().text_size(11.5).text_color(t.muted).child(left)))
       .child(row(windows[1], h_flex().w(76).flex_none().justify_end().gap(4).children(this.buttons(t, false))));
@@ -124,6 +124,6 @@ export default class ClockWorksSide extends View {
     const width = node?.size?.px ?? DEFAULT_SIDEBAR_WIDTH, narrow = !expanded(width);
     if (this.part === "top") { rememberWidth(root, node); return this.top(t, narrow, width); }
     if (this.part === "foot") return this.footer(t, narrow);
-    return narrow ? this.list.rail(t) : this.list.render(t);
+    return narrow ? this.list.rail(t) : this.list.render(t, width);
   }
 }

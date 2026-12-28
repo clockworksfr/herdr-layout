@@ -12,11 +12,11 @@ const read = (...lines) => L.readTranscript(lines.join("\n"));
 
 test("records: background shell commands are not subagents", () => {
   const { subagents, tasks } = L.splitRecords({
-    a235358f378656de0: { app: "claude-code", state: "working", title: "Sous-agent" },
-    b28wgx7x0: { app: "claude-code", state: "working", title: "Serveur" },
+    a235358f378656de0: { app: "claude-code", state: "working", title: "Subagent" },
+    b28wgx7x0: { app: "claude-code", state: "working", title: "Server" },
   });
-  assert.deepEqual(subagents.map(s => s.title), ["Sous-agent"]);
-  assert.deepEqual(tasks.map(s => s.title), ["Serveur"]);
+  assert.deepEqual(subagents.map(s => s.title), ["Subagent"]);
+  assert.deepEqual(tasks.map(s => s.title), ["Server"]);
   for (const odd of [undefined, null, [], "x", { a235358f378656de0: null }]) assert.doesNotThrow(() => L.splitRecords(odd));
 });
 
@@ -26,7 +26,7 @@ test("transcript: a parent that works is told from one that only waits", () => {
   assert.equal(read(assistant(1, "tool_use", use("1", "Agent"), use("2", "Read"))).phase, "busy");
   assert.equal(read(assistant(1, "tool_use", use("1", "Agent"), use("2", "Read")), user(1, result("2"))).phase, "delegated", "only the subagent is left");
   assert.equal(read(assistant(2, "tool_use", use("1", "Agent")), user(2, result("1")), assistant(1, "end_turn", { type: "text", text: "x" })).phase, "ended");
-  assert.equal(read(assistant(2, "end_turn"), user(1, "suite")).phase, "busy");
+  assert.equal(read(assistant(2, "end_turn"), user(1, "go on")).phase, "busy");
   assert.equal(read(assistant(2, "end_turn"), user(1, "<local-command-stdout>x")).phase, "ended");
   assert.equal(read(assistant(2, "tool_use", use("1", "Bash")), user(1, [{ type: "text", text: "[Request interrupted by user]" }])).phase, "ended");
 });
@@ -34,15 +34,15 @@ test("transcript: a parent that works is told from one that only waits", () => {
 test("transcript: bookkeeping lines, cut lines and other shapes are skipped", () => {
   const log = read('ncated"}', assistant(7, "tool_use", use("1", "Read", { file_path: "/a/b.js" })), line({ type: "file-history-snapshot", timestamp: new Date(NOW).toISOString() }), "{oops");
   assert.equal(log.at, NOW - 7 * MIN);
-  assert.equal(log.activity, "Lit b.js");
+  assert.equal(log.activity, "Reading b.js");
   assert.deepEqual(read(""), { at: null, phase: null, activity: "" });
 });
 
 test("activity never shows a raw command", () => {
-  assert.equal(L.describeTool("Bash", { command: "curl -H token=secret" }), "Lance une commande");
-  assert.equal(L.describeTool("Bash", { command: "x", description: "Lance les tests" }), "Lance les tests");
-  assert.equal(L.describeTool("WebFetch", { url: "https://a.dev/x?k=secret" }), "Consulte a.dev");
-  assert.equal(L.describeTool("mcp__easel__chart"), "easel : chart");
+  assert.equal(L.describeTool("Bash", { command: "curl -H token=secret" }), "Running a command");
+  assert.equal(L.describeTool("Bash", { command: "x", description: "Running the tests" }), "Running the tests");
+  assert.equal(L.describeTool("WebFetch", { url: "https://a.dev/x?k=secret" }), "Fetching a.dev");
+  assert.equal(L.describeTool("mcp__easel__chart"), "easel: chart");
 });
 
 test("states", () => {
@@ -71,7 +71,7 @@ const A = "a1111111111111111", B = "a2222222222222222";
 
 test("subagents: a finished one is remembered for ten minutes", () => {
   const key = L.subKey("t1", A);
-  let m = L.trackSubagents({}, [term("t1", { [A]: rec("Lire") })], {}, NOW);
+  let m = L.trackSubagents({}, [term("t1", { [A]: rec("Read") })], {}, NOW);
   assert.equal(m[key].startedAt, NOW);
   m = L.trackSubagents(m, [term("t1")], {}, NOW + MIN);
   assert.equal(m[key].doneAt, null, "gone, but not sure yet");
@@ -84,7 +84,7 @@ test("subagents: a finished one is remembered for ten minutes", () => {
 
 test("subagents: Claude Code's own file settles it, and its times win", () => {
   const key = L.subKey("t1", A), metas = { [key]: { finished: true, finishedAt: NOW - MIN, startedAt: NOW - 5 * MIN } };
-  let m = L.trackSubagents({}, [term("t1", { [A]: rec("Lire") })], metas, NOW);
+  let m = L.trackSubagents({}, [term("t1", { [A]: rec("Read") })], metas, NOW);
   assert.equal(m[key].startedAt, NOW - 5 * MIN);
   m = L.trackSubagents(m, [term("t1")], metas, NOW);
   assert.equal(m[key].doneAt, NOW - MIN);
@@ -93,13 +93,13 @@ test("subagents: Claude Code's own file settles it, and its times win", () => {
 test("subagents: one that waits on its own subagent is not finished", () => {
   const metas = { [L.subKey("t1", B)]: { parent: A } };
   let m = L.trackSubagents({}, [term("t1", { [A]: rec("Parent") })], metas, NOW);
-  m = L.trackSubagents(m, [term("t1", { [B]: rec("Enfant") })], metas, NOW + 5 * MIN);
+  m = L.trackSubagents(m, [term("t1", { [B]: rec("Child") })], metas, NOW + 5 * MIN);
   assert.equal(m[L.subKey("t1", A)].doneAt, null);
-  m = L.trackSubagents(m, [term("t1", { [B]: rec("Enfant") })], metas, NOW + 6 * MIN);
+  m = L.trackSubagents(m, [term("t1", { [B]: rec("Child") })], metas, NOW + 6 * MIN);
   const tree = build({ agents: [agent("t1", "s1", "working")], subs: m, logs: { [L.subKey("t1", A)]: { at: NOW, phase: "delegated", activity: "" } } });
   const [parent] = tree[0].agents[0].children;
   assert.equal(parent.state, "wait");
-  assert.equal(parent.children[0].title, "Enfant");
+  assert.equal(parent.children[0].title, "Child");
 });
 
 const space = (id, extra = {}) => ({ id, name: id, tabs: [{ id: `tab-${id}`, name: "1", named: false }], active: false, machine: null, ...extra });
@@ -110,7 +110,7 @@ const build = ({ spaces = [space("s1"), space("s2")], agents = [], terminals, su
 
 test("tree: an `hc run` helper nests under its parent, once", () => {
   const agents = [agent("t1", "s1", "working"), agent("t2", "s1", "working"), agent("t3", "s2", "idle")];
-  const terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "live", parent: "t1" }, { address: "t3", state: "live", parent: "t1" }, { address: "t4", state: "live", parent: "t1", status: "working", name: "aide" }];
+  const terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "live", parent: "t1" }, { address: "t3", state: "live", parent: "t1" }, { address: "t4", state: "live", parent: "t1", status: "working", name: "helper" }];
   const tree = build({ agents, terminals });
   assert.deepEqual(tree[0].agents.map(n => n.address), ["t1"]);
   assert.deepEqual(tree[0].agents[0].children.map(n => n.address), ["t2", "t4"]);
@@ -136,25 +136,25 @@ test("active and at rest: reading a finished agent doesn't move the space you ar
   assert.equal(L.activeSpaces(tree(false), new Set(["s1"]), NOW).size, 0);
 });
 
-test("counters, filter and Pour toi", () => {
-  const subs = { x: { address: "t1", id: A, title: "Fini", state: "done", startedAt: NOW, doneAt: NOW }, y: { address: "t1", id: B, title: "En route", state: "working", startedAt: NOW, doneAt: null } };
+test("counters, filter and For you", () => {
+  const subs = { x: { address: "t1", id: A, title: "Finished", state: "done", startedAt: NOW, doneAt: NOW }, y: { address: "t1", id: B, title: "Under way", state: "working", startedAt: NOW, doneAt: null } };
   const tree = build({
     agents: [agent("t1", "s1", "working"), agent("t2", "s2", "blocked", { since: NOW - MIN }), agent("t3", "s2", "blocked", { since: NOW - 9 * MIN }), agent("t4", "s2", "done")],
     subs, logs: { t1: { at: NOW, phase: "ended", activity: "" } },
   });
   assert.deepEqual(L.countStates(tree), { ask: 2, run: 1, mute: 0, done: 2 }, "a parent that only waits isn't counted");
   assert.equal(tree[0].agents[0].state, "wait");
-  assert.deepEqual(L.filterTree(tree, "run").map(r => r.agents.map(n => [n.title, n.children.map(c => c.title)])), [[["Agent t1", ["En route"]]]]);
+  assert.deepEqual(L.filterTree(tree, "run").map(r => r.agents.map(n => [n.title, n.children.map(c => c.title)])), [[["Agent t1", ["Under way"]]]]);
   assert.equal(tree[0].state, "run", "a finished subagent doesn't hide the work left");
   const done = L.filterTree(tree, "done");
-  assert.deepEqual(done.map(r => r.agents.map(n => [n.title, n.children.map(c => c.title)])), [[["Agent t1", ["Fini"]]], [["Agent t4", []]]]);
+  assert.deepEqual(done.map(r => r.agents.map(n => [n.title, n.children.map(c => c.title)])), [[["Agent t1", ["Finished"]]], [["Agent t4", []]]]);
   const { asks, dones } = L.forYou(tree);
   assert.deepEqual(asks.map(n => n.address), ["t3", "t2"]);
   assert.deepEqual(dones.map(n => n.address), ["t4"], "a finished subagent reports to its parent, not to you");
 });
 
 test("counter: whoever waits always has someone under it that is counted", () => {
-  const agents = [agent("t1", "s1", "working")], sub = state => ({ x: { address: "t1", id: A, title: "Sous-agent", state, startedAt: NOW, doneAt: null } });
+  const agents = [agent("t1", "s1", "working")], sub = state => ({ x: { address: "t1", id: A, title: "Subagent", state, startedAt: NOW, doneAt: null } });
   const of = (subs, logs) => { const tree = build({ agents, subs, logs }); return [tree[0].agents[0].state, L.countStates(tree)]; };
   const waits = { t1: { at: NOW, phase: "delegated", activity: "" } };
   assert.deepEqual(of(sub("working"), waits), ["wait", { ask: 0, run: 1, mute: 0, done: 0 }]);
@@ -167,7 +167,7 @@ test("quota: known, missing, past its end, old", () => {
   const file = (o = {}) => JSON.stringify({ version: 1, updated_at: NOW / 1000 - 60, five_hour: { used_percentage: 41.6, resets_at: NOW / 1000 + 9840 }, seven_day: { used_percentage: 8, resets_at: NOW / 1000 + 86400 }, ...o });
   const q = L.readQuota(file(), NOW);
   assert.equal(q.fiveHour.percent, 42);
-  assert.equal(L.timeLeft(q.fiveHour.left), "2 h 44");
+  assert.equal(L.timeLeft(q.fiveHour.left), "2h 44m");
   assert.equal(q.old, false);
   for (const bad of [null, undefined, "", "{", "null", "[]", "3"]) assert.equal(L.readQuota(bad, NOW).known, false);
   const over = L.readQuota(file(), NOW + 10 * 3600000);
@@ -177,5 +177,5 @@ test("quota: known, missing, past its end, old", () => {
 });
 
 test("durations", () => {
-  assert.deepEqual([0, 4 * MIN, 125 * MIN, 5 * 24 * 60 * MIN, -5, NaN].map(L.duration), ["<1 min", "4 min", "2 h", "5 j", "<1 min", "<1 min"]);
+  assert.deepEqual([0, 4 * MIN, 125 * MIN, 5 * 24 * 60 * MIN, -5, NaN].map(L.duration), ["<1m", "4m", "2h", "5d", "<1m", "<1m"]);
 });

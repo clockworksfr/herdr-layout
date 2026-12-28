@@ -1,6 +1,6 @@
 # herdr-layout
 
-Layout `clockworks` et mod `clockworks-side` pour l’app desktop Herdr (`herdr-app`, pas le TUI). Guide de l’app : `~/.config/herdr-app/AGENTS.md` et `herdr.d.ts`. Libellés en français, code en anglais.
+Layout `clockworks` et mod `clockworks-side` pour l’app desktop Herdr (`herdr-app`, pas le TUI). Guide de l’app : `~/.config/herdr-app/AGENTS.md` et `herdr.d.ts`. Interface, code et documentation publique en anglais, avec le vocabulaire et la casse de Herdr.
 
 ## Structure
 
@@ -15,7 +15,7 @@ Layout `clockworks` et mod `clockworks-side` pour l’app desktop Herdr (`herdr-
   - `drag.js` : glisser des spaces et des groupes, fait à la main (gpui-kit n’a pas de glisser interne à l’app). Règle : ce qui n’est pas annoncé (`over` nul) n’a pas d’effet, et l’inverse.
   - `spaces.js`, `menus.js`, `sidebar.js` : adaptés de `sheet-side` (livré, Apache-2.0).
   - `quota.sh` : écrit `<profil>/quota.json` depuis une statusline. Il est dans le mod pour suivre une copie à la main.
-- `RECIPE.md`, `preview.png` : format de partage de Herdr. `README.md` et `README.fr.md` vont ensemble. Dépôt public : données fictives partout, `design/` hors du dépôt.
+- `RECIPE.md`, `preview.png` : format de partage de Herdr. Dépôt public : données fictives partout, `design/` hors du dépôt.
 - Scripts : sh POSIX, Linux et macOS (`stat` diffère).
 
 ## Vérifier
@@ -40,7 +40,7 @@ Observés le 28/12/2026, Herdr core 0.1.23 :
 - La consigne n’est pas toujours la première ligne d’un journal (des `attachment` avant), et le résultat est le plus souvent l’argument `message` de l’outil `SubagentHandback`. Un journal peut dépasser 250 Mo, surtout des lignes `api-request*`, à ignorer.
 - Un `isFork` commence par la conversation de son parent : pas de consigne à montrer.
 - `parentAgentId` y donne le parent d’un sous-agent imbriqué.
-- Le `done` du thème est bleu, trop proche de Silencieux : le mod prend `ansi10` (vert).
+- Le `done` du thème est bleu, trop proche de Quiet : le mod prend `ansi10` (vert).
 
 Non vérifiés ici :
 

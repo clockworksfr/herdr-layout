@@ -40,9 +40,9 @@ const plainClick = (draw, id) => { byId(draw(), id).on["on_mouse_down:left"]({ p
 
 const S = (id, name) => ({ id, name });
 test("unreadable or missing groups: none, and no error", () => {
-  for (const bad of [undefined, null, "", "x", 3, [], {}, { groups: "x" }, { groups: [null, 1, [], { name: "sans id" }] }]) assert.deepEqual(G.readGroups(bad), []);
+  for (const bad of [undefined, null, "", "x", 3, [], {}, { groups: "x" }, { groups: [null, 1, [], { name: "no id" }] }]) assert.deepEqual(G.readGroups(bad), []);
   assert.deepEqual(G.readGroups({ groups: [{ id: "a", name: " ", color: "#123456", icon: "../x", spaces: ["s1", 2, "s1"] }, { id: "a" }, { id: "b", spaces: ["s1", "s2"] }] }).map(g => [g.id, g.name, g.color, g.icon, g.spaces]),
-    [["a", "Groupe", "ansi6", "server", ["s1"]], ["b", "Groupe", "ansi6", "server", ["s2"]]]);
+    [["a", "Group", "ansi6", "server", ["s1"]], ["b", "Group", "ansi6", "server", ["s2"]]]);
   for (const bad of [undefined, 3, [], { s: null, r: { color: "x", icon: 4 } }]) assert.doesNotThrow(() => G.readLooks(bad));
 });
 
@@ -80,11 +80,11 @@ test("color: the person's choice, else the group's, else the automatic one", () 
 test("sections: loose spaces first, then groups, in Herdr's order whatever the state", async () => {
   const { draw } = await show("groups:list");
   const el = draw();
-  assert.deepEqual(spacesIn(el), ["carnet", "vitrine", "board", "recettes", "cartes", "potager", "stockage", "scripts", "atelier", "sable"]);
-  assert.deepEqual(ids(el, "group-"), ["group-projets", "group-jardin", "group-maison", "group-essais"]);
+  assert.deepEqual(spacesIn(el), ["notebook", "storefront", "board", "recipes", "cards", "veggies", "storage", "scripts", "workshop", "sandbox"]);
+  assert.deepEqual(ids(el, "group-"), ["group-projects", "group-garden", "group-homelab", "group-labs"]);
   const all = walk(el).map(e => e.set.id).filter(Boolean);
-  assert.ok(all.indexOf("space-carnet") < all.indexOf("group-projets") && all.indexOf("group-projets") < all.indexOf("space-vitrine"));
-  assert.ok(!said(el).includes("Au repos"));
+  assert.ok(all.indexOf("space-notebook") < all.indexOf("group-projects") && all.indexOf("group-projects") < all.indexOf("space-storefront"));
+  assert.ok(!said(el).includes("At rest"));
   assert.ok(byId(el, "row-t7"), "a space at rest is open too");
 });
 
@@ -93,11 +93,11 @@ test("a grouped space takes the group's color, the stored ones stay", async () =
   const t = fixture.theme(), before = structuredClone(fixture.shared("space.colors"));
   const mark = (el, id) => { const m = byId(el, id).kids[0]; return m.set.bg ?? m.set.text_color; };
   const el = draw();
-  assert.equal(before.vitrine, "ansi3");
-  assert.equal(mark(el, "space-vitrine"), t.ansi4);
-  assert.equal(mark(el, "space-cartes"), t.ansi1, "its own color, picked later");
-  assert.equal(mark(el, "space-carnet"), t.ansi6);
-  assert.match(byId(el, "space-recettes").kids[0].src, /groups\/beer\.svg$/);
+  assert.equal(before.storefront, "ansi3");
+  assert.equal(mark(el, "space-storefront"), t.ansi4);
+  assert.equal(mark(el, "space-cards"), t.ansi1, "its own color, picked later");
+  assert.equal(mark(el, "space-notebook"), t.ansi6);
+  assert.match(byId(el, "space-recipes").kids[0].src, /groups\/beer\.svg$/);
   assert.deepEqual(fixture.shared("space.colors"), before);
   assert.ok(view.list);
 });
@@ -105,13 +105,13 @@ test("a grouped space takes the group's color, the stored ones stay", async () =
 test("fold: remembered, and the header shows the most urgent state", async () => {
   const { draw, groups } = await show("groups:list");
   const icons = id => walk(byId(draw(), id)).map(e => e.src).filter(s => s?.includes("clockworks-side/icons/") && !s.includes("groups/"));
-  assert.deepEqual(icons("group-projets"), []);
-  plainClick(draw, "group-projets");
+  assert.deepEqual(icons("group-projects"), []);
+  plainClick(draw, "group-projects");
   assert.equal(groups()[0].folded, true);
-  assert.equal(byId(draw(), "space-vitrine"), undefined);
-  assert.match(icons("group-projets")[0], /ask\.svg/);
-  plainClick(draw, "group-projets");
-  assert.ok(byId(draw(), "space-vitrine"));
+  assert.equal(byId(draw(), "space-storefront"), undefined);
+  assert.match(icons("group-projects")[0], /ask\.svg/);
+  plainClick(draw, "group-projects");
+  assert.ok(byId(draw(), "space-storefront"));
 });
 
 test("the most urgent state of a group counts those who wait", () => {
@@ -125,30 +125,30 @@ test("the most urgent state of a group counts those who wait", () => {
 
 test("a filter opens the groups that match, hides the others, keeps the folds", async () => {
   const { view, draw, groups } = await show("filter-groups:list");
-  assert.equal(byId(draw(), "space-vitrine"), undefined);
+  assert.equal(byId(draw(), "space-storefront"), undefined);
   view.list.filter = "ask";
   const el = draw();
-  assert.deepEqual(ids(el, "group-"), ["group-projets"]);
-  assert.deepEqual(spacesIn(el), ["vitrine"]);
+  assert.deepEqual(ids(el, "group-"), ["group-projects"]);
+  assert.deepEqual(spacesIn(el), ["storefront"]);
   assert.ok(byId(el, "row-t3"));
-  plainClick(draw, "group-projets");
+  plainClick(draw, "group-projects");
   assert.ok(groups().every(x => x.folded));
   assert.deepEqual(["ask", "run", "mute", "done"].map(id => texts(byId(el, `count-${id}`))[0]), ["1", "3", "1", "2"]);
 });
 
 test("drag: onto a group, between its spaces, out of it", async () => {
   const { draw, groups, calls } = await show("groups:list");
-  drag(draw, "space-carnet", "aim-group-maison");
-  assert.deepEqual(members(groups()).maison, ["scripts", "stockage", "atelier", "carnet"]);
+  drag(draw, "space-notebook", "aim-group-homelab");
+  assert.deepEqual(members(groups()).homelab, ["scripts", "storage", "workshop", "notebook"]);
   assert.deepEqual(calls(), [], "Herdr's order doesn't change");
-  drag(draw, "space-carnet", "aim-board", 0.8);
-  assert.deepEqual(members(groups()).projets, ["vitrine", "recettes", "board", "cartes", "carnet"]);
-  assert.deepEqual(calls(), [["space.move", { id: "carnet", index: 3 }]]);
-  drag(draw, "space-potager", "drop-out");
-  assert.deepEqual(members(groups()).jardin, []);
-  assert.match(said(draw()), /Glisse un space ici/);
-  drag(draw, "space-atelier", "aim-vitrine-1");
-  assert.ok(members(groups()).projets.includes("atelier"), "an agent's row stands for its space");
+  drag(draw, "space-notebook", "aim-board", 0.8);
+  assert.deepEqual(members(groups()).projects, ["storefront", "recipes", "board", "cards", "notebook"]);
+  assert.deepEqual(calls(), [["space.move", { id: "notebook", index: 3 }]]);
+  drag(draw, "space-veggies", "drop-out");
+  assert.deepEqual(members(groups()).garden, []);
+  assert.match(said(draw()), /Drag a space here/);
+  drag(draw, "space-workshop", "aim-storefront-1");
+  assert.ok(members(groups()).projects.includes("workshop"), "an agent's row stands for its space");
 });
 
 // What the person sees of a drag: the line, the label, the way out, what is dimmed.
@@ -187,8 +187,8 @@ test("drag: the place announced is the place obtained, for every pair", async ()
 test("drag: what has no effect announces nothing", async () => {
   const { draw, groups, calls } = await show("groups:list");
   const before = groups();
-  for (const [from, to, share] of [["space-vitrine", "aim-vitrine"], ["space-vitrine", "aim-group-projets"], ["space-vitrine", "aim-board", 0.1],
-    ["group-projets", "aim-group-projets"], ["group-projets", "aim-group-jardin", 0.1], ["group-maison", "aim-carnet"], ["space-vitrine", null]]) {
+  for (const [from, to, share] of [["space-storefront", "aim-storefront"], ["space-storefront", "aim-group-projects"], ["space-storefront", "aim-board", 0.1],
+    ["group-projects", "aim-group-projects"], ["group-projects", "aim-group-garden", 0.1], ["group-homelab", "aim-notebook"], ["space-storefront", null]]) {
     grab(draw, from); aim(draw, to, share);
     assert.equal(shown(draw).line, null, `${from} on ${to}`);
     assert.ok(shown(draw).dimmed > 0);
@@ -200,31 +200,31 @@ test("drag: what has no effect announces nothing", async () => {
 
 test("drag: a group goes before or after another one", async () => {
   const { draw, groups } = await show("groups:list");
-  grab(draw, "group-projets"); aim(draw, "aim-group-maison", 0.9);
-  assert.deepEqual([shown(draw).line, shown(draw).label, shown(draw).out], ["space-atelier", "Projets", false]);
+  grab(draw, "group-projects"); aim(draw, "aim-group-homelab", 0.9);
+  assert.deepEqual([shown(draw).line, shown(draw).label, shown(draw).out], ["space-workshop", "Projects", false]);
   drop(draw);
-  assert.deepEqual(groups().map(x => x.id), ["jardin", "maison", "projets", "essais"]);
-  drag(draw, "group-essais", "aim-group-jardin", 0.1);
-  assert.deepEqual(groups().map(x => x.id), ["essais", "jardin", "maison", "projets"]);
+  assert.deepEqual(groups().map(x => x.id), ["garden", "homelab", "projects", "labs"]);
+  drag(draw, "group-labs", "aim-group-garden", 0.1);
+  assert.deepEqual(groups().map(x => x.id), ["labs", "garden", "homelab", "projects"]);
   assert.ok(groups().every(x => !x.folded));
 });
 
 test("drag: label, way out for a grouped space only, folded group opened for the drag only", async () => {
   const { view, draw, groups } = await show("groups-folded:list");
-  grab(draw, "space-carnet");
-  assert.deepEqual([shown(draw).label, shown(draw).out], ["Carnet", false]);
-  aim(draw, "aim-group-maison");
+  grab(draw, "space-notebook");
+  assert.deepEqual([shown(draw).label, shown(draw).out], ["Notebook", false]);
+  aim(draw, "aim-group-homelab");
   assert.equal(view.list.drag.over.kind, "into");
-  assert.equal(byId(draw(), "space-atelier"), undefined);
+  assert.equal(byId(draw(), "space-workshop"), undefined);
   view.list.drag.hover.since -= 5000;
   view.list.drag.tick(cx);
-  assert.ok(byId(draw(), "space-atelier"));
+  assert.ok(byId(draw(), "space-workshop"));
   aim(draw, null);
   drop(draw);
-  assert.equal(byId(draw(), "space-atelier"), undefined);
+  assert.equal(byId(draw(), "space-workshop"), undefined);
   assert.ok(groups().every(x => x.folded));
   const open = await show("groups:list");
-  grab(open.draw, "space-atelier");
+  grab(open.draw, "space-workshop");
   assert.equal(shown(open.draw).out, true);
   drop(open.draw);
 });
@@ -239,7 +239,7 @@ test("drag: cancelled, nothing is left of it", async () => {
     "space closed": () => { view.list.drag.pressed.id = "gone"; view.list.drag.tick(cx); },
   };
   for (const [how, cancel] of Object.entries(cancels)) {
-    grab(draw, "space-vitrine"); aim(draw, "aim-group-maison");
+    grab(draw, "space-storefront"); aim(draw, "aim-group-homelab");
     assert.ok(view.list.drag.over, how);
     cancel();
     assert.deepEqual(shown(draw), { line: null, label: "", out: false, dimmed: 0 }, how);
@@ -251,7 +251,7 @@ test("drag: cancelled, nothing is left of it", async () => {
 
 test("drag: near an edge the list scrolls row by row", async () => {
   const { view, draw } = await show("groups:list");
-  grab(draw, "space-carnet"); aim(draw, "aim-board");
+  grab(draw, "space-notebook"); aim(draw, "aim-board");
   byId(draw(), "clockworks-tree").on.on_window_mouse_move({ local_position: { x: 9, y: 595 }, bounds: { width: 330, height: 600 } });
   const { drag } = view.list, row = drag.row;
   drag.tick(cx); drag.tick(cx);
@@ -261,10 +261,10 @@ test("drag: near an edge the list scrolls row by row", async () => {
 
 test("colors: the new ones are stored as #rrggbb for Herdr's sidebars, and never given on their own", async () => {
   const { draw, fixture } = await show("groups-menu");
-  click(draw, "Couleur");
+  click(draw, "Color");
   byId(draw(), "swatch-orange").on.on_click({}, cx);
-  assert.equal(fixture.shared("clockworks.looks").vitrine.color, "orange");
-  assert.match(fixture.shared("space.colors").vitrine, /^#[0-9a-f]{6}$/);
+  assert.equal(fixture.shared("clockworks.looks").storefront.color, "orange");
+  assert.match(fixture.shared("space.colors").storefront, /^#[0-9a-f]{6}$/);
   assert.equal(new Set(G.PALETTE.map(([c]) => G.sharedColor(c))).size, 12);
   assert.deepEqual(G.AUTOMATIC, ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"]);
 });
@@ -272,9 +272,9 @@ test("colors: the new ones are stored as #rrggbb for Herdr's sidebars, and never
 test("groups stored before the new colors and icons read the same; unknown ones fall back", () => {
   const old = G.pack([g("a", ["1"], { color: "ansi5", icon: "globe" }), g("b", [], { color: "ansi3", icon: "beer", folded: true })]);
   assert.deepEqual(G.pack(G.readGroups(old)), old);
-  const [odd] = G.readGroups({ groups: [{ id: "a", name: "A", color: "mauve", icon: "licorne", spaces: [] }] });
+  const [odd] = G.readGroups({ groups: [{ id: "a", name: "A", color: "mauve", icon: "unicorn", spaces: [] }] });
   assert.deepEqual([odd.color, odd.icon], ["ansi6", "server"]);
-  assert.deepEqual(G.readLooks({ s: { color: "mauve", icon: "licorne" } }).s ?? {}, {});
+  assert.deepEqual(G.readLooks({ s: { color: "mauve", icon: "unicorn" } }).s ?? {}, {});
 });
 
 test("a space gone from Herdr doesn't break its group; broken data draws too", async () => {
@@ -283,7 +283,7 @@ test("a space gone from Herdr doesn't break its group; broken data draws too", a
   assert.ok(!said(draw()).includes("closed-long-ago"));
   const broken = await show("groups-broken:list");
   assert.deepEqual(ids(broken.draw(), "group-"), ["group-ok"]);
-  assert.equal(spacesIn((await show("groups:list", "illisible")).draw()).length, 10);
+  assert.equal(spacesIn((await show("groups:list", "unreadable")).draw()).length, 10);
 });
 
 test("a new installation has no group, and one way in to make the first", async () => {
@@ -299,14 +299,14 @@ test("a new installation has no group, and one way in to make the first", async 
 
 test("groups stored by an earlier version stay as they are", async () => {
   const stored = { version: 1, groups: [
-    { id: "projets", name: "Projets", color: "ansi5", icon: "globe", spaces: ["vitrine", "recettes", "board", "cartes", "carnet"], folded: false },
-    { id: "jardin", name: "Jardin", color: "ansi3", icon: "beer", spaces: ["potager"], folded: false },
-    { id: "g1abc", name: "Ailleurs", color: "ansi6", icon: "server", spaces: ["fermé"], folded: true }] };
+    { id: "projects", name: "Projects", color: "ansi5", icon: "globe", spaces: ["storefront", "recipes", "board", "cards", "notebook"], folded: false },
+    { id: "garden", name: "Garden", color: "ansi3", icon: "beer", spaces: ["veggies"], folded: false },
+    { id: "g1abc", name: "Elsewhere", color: "ansi6", icon: "server", spaces: ["closed"], folded: true }] };
   const { view, draw, fixture } = await show("full:list", structuredClone(stored));
-  fixture.setShared("clockworks.looks", { vitrine: { icon: "code" }, potager: { icon: "leaf" } });
+  fixture.setShared("clockworks.looks", { storefront: { icon: "code" }, veggies: { icon: "leaf" } });
   view.list.live = true;
-  assert.deepEqual(ids(draw(), "group-"), ["group-projets", "group-jardin", "group-g1abc"]);
-  assert.match(byId(draw(), "space-vitrine").kids[0].src, /groups\/code\.svg$/);
+  assert.deepEqual(ids(draw(), "group-"), ["group-projects", "group-garden", "group-g1abc"]);
+  assert.match(byId(draw(), "space-storefront").kids[0].src, /groups\/code\.svg$/);
   assert.deepEqual(fixture.shared("clockworks.groups"), stored);
   assert.deepEqual(G.pack(G.readGroups(stored)), stored);
 });
@@ -315,41 +315,41 @@ test("rail: groups set apart, a folded one stands for its spaces", async () => {
   const { draw, groups } = await show("groups-rail:list");
   assert.equal(ids(draw(), "rail-").length, 10);
   assert.equal(ids(draw(), "railgroup-").length, 4);
-  byId(draw(), "railgroup-projets").on.on_click({}, cx);
+  byId(draw(), "railgroup-projects").on.on_click({}, cx);
   assert.equal(groups()[0].folded, true);
   assert.equal(ids(draw(), "rail-").length, 6);
-  assert.match(byId(draw(), "railgroup-projets").set.tooltip, /Projets · À valider/);
+  assert.match(byId(draw(), "railgroup-projects").set.tooltip, /Projects · Needs you/);
 });
 
 test("machines: a group can hold a space from another one", async () => {
   const el = (await show("groups-machines:list")).draw();
   assert.ok(spacesIn(el).includes("vps/web"));
   assert.match(said(byId(el, "space-vps/web")), /vps/);
-  assert.match(said(byId(el, "group-empty")), /🧪 \| Vide/);
+  assert.match(said(byId(el, "group-empty")), /🧪 \| Empty/);
 });
 
 const click = (draw, label) => walk(draw()).find(e => e.set.id?.startsWith("menu-item-") && texts(e)[0] === label).on.on_click({}, cx);
 test("space menu: into a group, a new one, out of it", async () => {
   const { draw, groups, fixture } = await show("groups-menu");
-  click(draw, "Groupe");
-  assert.match(said(draw()), /Groupe \| Projets \| Jardin \| Maison \| Essais \| Nouveau groupe… \| Retirer du groupe \| Couleur/);
-  click(draw, "Maison");
-  assert.ok(members(groups()).maison.includes("vitrine") && !members(groups()).projets.includes("vitrine"));
-  click(draw, "Retirer du groupe");
-  assert.ok(groups().every(x => !x.spaces.includes("vitrine")));
-  click(draw, "Nouveau groupe…");
-  assert.deepEqual(fixture.calls.at(-1)[1].props, { menu: "group-edit", group: undefined, space: "vitrine" });
+  click(draw, "Group");
+  assert.match(said(draw()), /Group \| Projects \| Garden \| Home \| Labs \| New group… \| Remove from group \| Color/);
+  click(draw, "Home");
+  assert.ok(members(groups()).homelab.includes("storefront") && !members(groups()).projects.includes("storefront"));
+  click(draw, "Remove from group");
+  assert.ok(groups().every(x => !x.spaces.includes("storefront")));
+  click(draw, "New group…");
+  assert.deepEqual(fixture.calls.at(-1)[1].props, { menu: "group-edit", group: undefined, space: "storefront" });
 });
 
 test("space menu: its own color and icon, and back to the group's", async () => {
   const { draw, fixture } = await show("groups-menu");
-  const look = () => fixture.shared("clockworks.looks").vitrine;
-  click(draw, "Couleur");
+  const look = () => fixture.shared("clockworks.looks").storefront;
+  click(draw, "Color");
   byId(draw(), "swatch-ansi5").on.on_click({}, cx);
-  assert.deepEqual([look(), fixture.shared("space.colors").vitrine], [{ color: "ansi5" }, "ansi5"]);
+  assert.deepEqual([look(), fixture.shared("space.colors").storefront], [{ color: "ansi5" }, "ansi5"]);
   byId(draw(), "swatch-group").on.on_click({}, cx);
   assert.deepEqual(look(), {});
-  click(draw, "Icône");
+  click(draw, "Icon");
   assert.equal(ids(draw(), "icon-").length, G.ICONS.length + 1);
   byId(draw(), "icon-server").on.on_click({}, cx);
   assert.deepEqual(look(), { icon: "server" });
@@ -359,29 +359,29 @@ test("space menu: its own color and icon, and back to the group's", async () => 
 
 test("group menu: change, fold, dissolve without closing a space", async () => {
   const { draw, groups, calls, fixture } = await show("groups-menu-head");
-  click(draw, "Modifier");
-  assert.equal(fixture.calls.at(-1)[1].props.group, "projets");
-  click(draw, "Replier");
+  click(draw, "Edit");
+  assert.equal(fixture.calls.at(-1)[1].props.group, "projects");
+  click(draw, "Fold");
   assert.equal(groups()[0].folded, true);
-  click(draw, "Dissoudre");
-  assert.deepEqual(groups().map(x => x.id), ["jardin", "maison", "essais"]);
+  click(draw, "Ungroup");
+  assert.deepEqual(groups().map(x => x.id), ["garden", "homelab", "labs"]);
   assert.ok(!calls().some(([c]) => c.startsWith("space.")));
   assert.equal(texts(draw()).length, 0, "a menu left open on it has nothing to offer");
 });
 
-test("edit window: nothing before Enregistrer, then everything at once", async () => {
+test("edit window: nothing before Save, then everything at once", async () => {
   const { view, draw, groups } = await show("groups-edit");
   const before = groups();
   view.menu.input.type("  Sites ");
   byId(draw(), "edit-color-ansi1").on.on_click({}, cx);
   byId(draw(), "edit-icon-map").on.on_click({}, cx);
-  byId(draw(), "edit-space-cartes").on.on_click({}, cx);
-  byId(draw(), "edit-space-atelier").on.on_click({}, cx);
+  byId(draw(), "edit-space-cards").on.on_click({}, cx);
+  byId(draw(), "edit-space-workshop").on.on_click({}, cx);
   assert.deepEqual(groups(), before);
   byId(draw(), "edit-save").on.on_click({}, cx);
   const [first, , local] = groups();
-  assert.deepEqual([first.name, first.color, first.icon, first.spaces], ["Sites", "ansi1", "map", ["vitrine", "recettes", "board", "closed-long-ago", "atelier"]]);
-  assert.deepEqual(local.spaces, ["scripts", "stockage"]);
+  assert.deepEqual([first.name, first.color, first.icon, first.spaces], ["Sites", "ansi1", "map", ["storefront", "recipes", "board", "closed-long-ago", "workshop"]]);
+  assert.deepEqual(local.spaces, ["scripts", "storage"]);
   byId(draw(), "edit-dissolve").on.on_click({}, cx);
   assert.equal(groups().length, 3);
 });
@@ -390,9 +390,9 @@ test("edit window: a new group needs a name; one dissolved meanwhile isn't made 
   const { view, draw, groups } = await show("groups-new");
   byId(draw(), "edit-save").on.on_click({}, cx);
   assert.equal(groups().length, 4);
-  view.menu.input.type("Bureau");
+  view.menu.input.type("Office");
   byId(draw(), "edit-save").on.on_click({}, cx);
-  assert.deepEqual([groups()[4].name, groups()[4].spaces], ["Bureau", ["carnet"]]);
+  assert.deepEqual([groups()[4].name, groups()[4].spaces], ["Office", ["notebook"]]);
   const gone = await show("groups-gone");
   gone.view.menu.input.type("x");
   byId(gone.draw(), "edit-save").on.on_click({}, cx);

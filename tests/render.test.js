@@ -1,24 +1,25 @@
 // What the person reads and what clicks do, on the made-up world of fixture.js.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { byId, cx, ids, load, seedJournal, texts, walk } from "./stub.js";
 
 globalThis.localStorage = (() => { let m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), clear: () => m.clear() }; })();
 const show = async scenario => { localStorage.clear(); const { view, fixture } = await load(scenario); fixture.calls.length = 0; return { view, fixture, calls: fixture.calls, draw: () => view.render() }; };
 const said = el => texts(el).join(" | ");
 
-test("the whole list: counters, Pour toi, tree", async () => {
+test("the whole list: counters, For you, tree", async () => {
   const { draw } = await show("full:list");
   const el = draw();
   assert.deepEqual(["ask", "run", "mute", "done"].map(id => texts(byId(el, `count-${id}`))[0]), ["1", "3", "1", "2"]);
-  assert.match(said(byId(el, "ask-t3")), /Formulaire de contact \| 2 min \| Vitrine · veut lancer « docker ps » \| Ouvrir/);
-  assert.match(said(byId(el, "done-t6")), /Idées pour l’accueil \| recettes · 8 min/);
-  assert.match(said(byId(el, "row-t1")), /Refonte du site \| 4 min \| 2 sous-agents en cours/);
-  assert.match(said(byId(el, "row-t4:a4444444444444444")), /Silencieux · 6 min \| Dernière action : Lance les tests/);
-  assert.deepEqual(ids(el, "space-").filter(id => !id.includes("fold")).slice(0, 5), ["space-carnet", "space-vitrine", "space-board", "space-recettes", "space-cartes"]);
-  assert.ok(!said(el).includes("Au repos"), "a space at rest stays in its place");
+  assert.match(said(byId(el, "ask-t3")), /Contact form \| 2m \| Storefront · wants to run “docker ps” \| Open/);
+  assert.match(said(byId(el, "done-t6")), /Home page ideas \| recipes · 8m/);
+  assert.match(said(byId(el, "row-t1")), /Site redesign \| 4m \| 2 subagents working/);
+  assert.match(said(byId(el, "row-t4:a4444444444444444")), /Quiet · 6m \| Last: Running the tests/);
+  assert.deepEqual(ids(el, "space-").filter(id => !id.includes("fold")).slice(0, 5), ["space-notebook", "space-storefront", "space-board", "space-recipes", "space-cards"]);
+  assert.ok(!said(el).includes("At rest"), "a space at rest stays in its place");
   assert.equal(ids(el, "group-").length, 0);
-  assert.ok(!said(el).includes("Serveur de dev"), "a background command is no subagent");
+  assert.ok(!said(el).includes("Dev server"), "a background command is no subagent");
 });
 
 test("clicks: focus only, never a key sent to a terminal", async () => {
@@ -27,11 +28,11 @@ test("clicks: focus only, never a key sent to a terminal", async () => {
   byId(el, "ask-open-t3").on.on_click({}, cx);
   byId(el, "row-t1:a1111111111111111").on.on_click({}, cx);
   byId(el, "row-th").on.on_click({}, cx);
-  const sub = { id: "a1111111111111111", address: "t1", title: "Inspecter les sauvegardes" };
+  const sub = { id: "a1111111111111111", address: "t1", title: "Inspect the backups" };
   const at = calls.find(([c]) => c === "pane.split")[1].props.at;
   assert.ok(Math.abs(Date.now() - at) < 5000);
   assert.deepEqual(calls.filter(([c]) => c !== "order"), [["pane.focus", { pane: "p-t3" }], ["pane.focus", { pane: "p-t1" }],
-    ["pane.split", { pane: "p-t1", direction: "right", mod: "clockworks-side", props: { part: "journal", tab: "tab-carnet", sub, from: "p-t1", at } }], ["terminal.peek", { terminal: "th" }]]);
+    ["pane.split", { pane: "p-t1", direction: "right", mod: "clockworks-side", props: { part: "journal", tab: "tab-notebook", sub, from: "p-t1", at } }], ["terminal.peek", { terminal: "th" }]]);
 });
 
 test("a counter filters, and a second click shows everything again", async () => {
@@ -46,10 +47,10 @@ test("a counter filters, and a second click shows everything again", async () =>
 
 test("folds: a space, a space at rest, an agent's subagents", async () => {
   const { view, draw } = await show("full:list");
-  byId(draw(), "space-fold-carnet").on.on_click({}, cx);
+  byId(draw(), "space-fold-notebook").on.on_click({}, cx);
   assert.equal(byId(draw(), "row-t1"), undefined);
   assert.ok(byId(draw(), "row-t7"), "a space at rest starts open");
-  byId(draw(), "space-fold-cartes").on.on_click({}, cx);
+  byId(draw(), "space-fold-cards").on.on_click({}, cx);
   assert.equal(byId(draw(), "row-t7"), undefined);
   view.list.hovered = "t4";
   byId(draw(), "fold-t4").on.on_click({}, cx);
@@ -60,13 +61,13 @@ test("dragging a space moves it; a plain click shows it", async () => {
   const { draw, calls } = await show("full:list");
   const move = { pressed_button: "left", position: { x: 50, y: 50 }, local_position: { x: 50, y: 25 }, bounds: { width: 330, height: 28 } };
   const down = id => byId(draw(), id).on["on_mouse_down:left"]({ position: { x: 0, y: 0 } }, cx), whole = () => byId(draw(), "clockworks-list").on;
-  down("space-carnet");
+  down("space-notebook");
   whole().on_window_mouse_move(move, cx);
   byId(draw(), "aim-board").on.on_mouse_move(move, cx);
   whole()["on_window_mouse_up:left"]({}, cx);
-  down("space-recettes");
+  down("space-recipes");
   whole()["on_window_mouse_up:left"]({}, cx);
-  assert.deepEqual(calls.filter(([c]) => c !== "order"), [["space.move", { id: "carnet", index: 3 }], ["space.select", { id: "recettes" }]]);
+  assert.deepEqual(calls.filter(([c]) => c !== "order"), [["space.move", { id: "notebook", index: 3 }], ["space.select", { id: "recipes" }]]);
 });
 
 test("drawing never moves a space or touches a terminal", async () => {
@@ -78,7 +79,7 @@ test("drawing never moves a space or touches a terminal", async () => {
 });
 
 test("options: no activity line, subagents folded", async () => {
-  assert.ok(!said((await show("plain:list")).draw()).includes("sous-agents en cours"));
+  assert.ok(!said((await show("plain:list")).draw()).includes("subagents working"));
   assert.equal(byId((await show("folded:list")).draw(), "row-t1:a1111111111111111"), undefined);
 });
 
@@ -88,10 +89,10 @@ test("without `records` the list still works", async () => {
   assert.equal(ids(el, "row-t1:").length, 0);
 });
 
-test("Pour toi: gone when there is nothing, capped when there is a lot", async () => {
+test("For you: gone when there is nothing, capped when there is a lot", async () => {
   const many = (await show("many:list")).draw();
   assert.equal(ids(many, "ask-open-").length, 3);
-  assert.match(said(byId(many, "for-you-more")), /et \d+ de plus/);
+  assert.match(said(byId(many, "for-you-more")), /and \d+ more/);
   assert.equal(byId((await show("empty:list")).draw(), "for-you"), undefined);
 });
 
@@ -99,52 +100,52 @@ test("rail: one cell per space with its most urgent state", async () => {
   const { draw, calls } = await show("rail:list");
   const el = draw();
   assert.equal(ids(el, "rail-").length, 10);
-  assert.match(byId(el, "rail-vitrine").set.tooltip, /À valider/);
-  assert.match(byId(el, "rail-carnet").set.tooltip, /En cours/);
-  byId(el, "rail-vitrine").on.on_click({}, cx);
+  assert.match(byId(el, "rail-storefront").set.tooltip, /Needs you/);
+  assert.match(byId(el, "rail-notebook").set.tooltip, /Working/);
+  byId(el, "rail-storefront").on.on_click({}, cx);
   assert.deepEqual(calls.at(-1), ["pane.focus", { pane: "p-t3" }]);
 });
 
 test("quota in the footer", async () => {
-  assert.match(said((await show("full:foot")).draw()), /5 h \| 42 % \| reste 2 h 4\d \| 7 j \| 78 %/);
-  assert.match(said((await show("noquota:foot")).draw()), /5 h \| – \| non relevé \| 7 j \| –/);
-  assert.match(said((await show("stale:foot")).draw()), /5 h \| – \| terminée \| 7 j \| 78 %/);
+  assert.match(said((await show("full:foot")).draw()), /5h \| 42% \| 2h 4\dm left \| 7d \| 78%/);
+  assert.match(said((await show("noquota:foot")).draw()), /5h \| – \| not set up \| 7d \| –/);
+  assert.match(said((await show("stale:foot")).draw()), /5h \| – \| ended \| 7d \| 78%/);
 });
 
 test("journal: a second subagent reuses the pane", async () => {
   const { draw, calls, fixture } = await show("journal:list");
   byId(draw(), "row-t1:a2222222222222222").on.on_click({}, cx);
   assert.deepEqual(calls.filter(([c]) => c !== "order"), [["pane.focus", { pane: "p-t1" }]]);
-  assert.equal(fixture.shared("clockworks.journals")["tab-carnet"].id, "a2222222222222222");
+  assert.equal(fixture.shared("clockworks.journals")["tab-notebook"].id, "a2222222222222222");
 });
 
 test("journal: instructions, messages, tools, result", async () => {
   const { draw, calls } = await show("journal:journal");
   const el = draw(), text = said(el);
-  assert.match(text, /Statut des dépôts \| Terminé \| Sous-agent, lecture seule/);
-  assert.match(text, /Consigne \| Vérifie que chaque sauvegarde.* \| Ne supprime rien\./);
-  assert.match(text, /Bash \| Liste les sauvegardes \| ls \| -l \| \/srv\/backups \| lundi\.tar/);
-  assert.match(text, /Read \| échec \| …\/2026\/12\/nuit\.log \| Fichier introuvable/);
-  assert.match(text, /Résultat \| Les cinq sauvegardes sont là\./);
+  assert.match(text, /Repo status \| Done \| Subagent, read-only/);
+  assert.match(text, /Instructions \| Check that every backup.* \| Delete nothing\./);
+  assert.match(text, /Bash \| List the backups \| ls \| -l \| \/srv\/backups \| monday\.tar/);
+  assert.match(text, /Read \| failed \| …\/2026\/12\/night\.log \| File not found/);
+  assert.match(text, /Result \| All five backups are there\./);
   byId(el, "journal-close").on.on_click({}, cx);
   assert.deepEqual(calls.at(-1), ["pane.close", { pane: "p-journal" }]);
-  assert.match(said((await show("journal-run:journal")).draw()), /En cours/);
-  assert.match(said((await show("journal-cut:journal")).draw()), /seule la fin est affichée/);
-  assert.match(said((await show("journal-missing:journal")).draw()), /Journal introuvable/);
-  assert.match(said((await show("journal-wait:journal")).draw()), /Lecture du journal/);
+  assert.match(said((await show("journal-run:journal")).draw()), /Working/);
+  assert.match(said((await show("journal-cut:journal")).draw()), /only the end is shown/);
+  assert.match(said((await show("journal-missing:journal")).draw()), /Journal not found/);
+  assert.match(said((await show("journal-wait:journal")).draw()), /Reading the journal/);
 });
 
 test("journal: rich content, analysed once per version", async () => {
   const { view, fixture, draw } = await show("journal-rich:journal");
   const { panel } = view, t = fixture.theme(), el = draw(), text = said(el).replace(/\u00a0/g, " ");
   const color = value => walk(el).find(e => texts(e).length === 1 && texts(e)[0].replace(/\u00a0/g, " ") === value && e.set.text_color)?.set.text_color;
-  assert.match(text, /Résultat \| Bilan/);
+  assert.match(text, /Result \| Summary/);
   assert.equal(color("Edit"), t.ansi5);
   assert.equal(color("git"), t.ansi3);
   assert.equal(color("+const TIMEOUT = settings.timeout;"), t.ansi10);
   assert.equal(color("-const TIMEOUT = 10000;"), t.blocked);
   assert.equal(color("export"), t.ansi5);
-  assert.match(text, /Voir \[la doc\]\(https:\/\/exemple\.fr\/doc\) et !\[schéma\]/, "a link stays text");
+  assert.match(text, /See \[the docs\]\(https:\/\/example\.com\/doc\) and !\[diagram\]/, "a link stays text");
   assert.ok(walk(el).every(e => !["image", "link"].includes(e.kind) && (!e.on.on_click || e.set.id === "journal-close")));
   const before = panel.view;
   draw();
@@ -189,4 +190,17 @@ test("a read subagent leaves the counter and the filter, not the tree", async ()
   assert.ok(row.on.on_click);
   byId(el, "count-done").on.on_click({}, cx);
   assert.equal(byId(draw(), "row-t1:a5555555555555555"), undefined);
+});
+
+test("counters: two lines of two where four labels don't fit", async () => {
+  const lines = async scenario => { const bar = walk((await show(scenario)).draw()).find(e => e.kind === "v" && ids(e, "count-").length === 4 && e.set.pb === 10); return bar.kids.map(k => ids(k, "count-").length); };
+  assert.deepEqual(await lines("full:list"), [4]);
+  assert.deepEqual(await lines("narrow:list"), [2, 2]);
+});
+
+test("everything shown is in English", () => {
+  const mod = new URL("../mods/clockworks-side/", import.meta.url);
+  // rich.js also recognizes errors in the outputs of tools that speak French.
+  for (const f of readdirSync(mod).filter(f => f.endsWith(".js") && f !== "rich.js")) assert.doesNotMatch(readFileSync(new URL(f, mod), "utf8"), /[À-ÿœ«»]/, f);
+  assert.doesNotMatch(readFileSync(new URL("../layouts/clockworks.json", import.meta.url), "utf8"), /[À-ÿœ«»]/);
 });

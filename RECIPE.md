@@ -1,6 +1,6 @@
 # ClockWorks
 
-One sidebar for the whole window: four counters by state, a short "for you" list of agents that wait or have finished, then the spaces, sorted by hand into named and colored groups, with their agents and each agent's subagents under them. Claude Code's limits sit at the bottom. A click on a subagent opens its journal beside its parent. Labels are in French.
+One sidebar for the whole window: four counters by state, a short "for you" list of agents that wait or have finished, then the spaces, sorted by hand into named and colored groups, with their agents and each agent's subagents under them. Claude Code's limits sit at the bottom. A click on a subagent opens its journal beside its parent.
 
 ![ClockWorks](preview.png)
 
@@ -8,28 +8,28 @@ One sidebar for the whole window: four counters by state, a short "for you" list
 
 Herdr's `main` layout with a different sidebar, 330px wide (60px as a rail). Dark or light, every color is the theme's, except the six extra group colors below.
 
-- **Top** (46px): a 28px search button ("Rechercher ou lancer" and the palette's shortcut), then `+` for a new space.
-- **Counters**: four 50px tiles, "À valider", "En cours", "Silencieux", "Terminés": an 18px semibold number over an 11px label. "À valider" is filled with `blocked` when it isn't 0.
-- **"For you"**: up to 3 red-tinted cards for agents waiting for an answer (title, time, space and message, an "Ouvrir" button), up to 2 green-tinted 36px rows for finished ones, then "et N de plus".
+- **Top** (46px): a 28px search button ("Search or run" and the palette's shortcut), then `+` for a new space.
+- **Counters**: four 50px tiles, "Needs you", "Working", "Quiet", "Done": an 18px semibold number over an 11px label; two lines of two under 320px. "Needs you" is filled with `blocked` when it isn't 0.
+- **Cards**: up to 3 red-tinted cards for agents waiting for an answer (title, time, space and message, an "Open" button), up to 2 green-tinted 36px rows for finished ones, then "and N more".
 - **Spaces without a group** come first, then the groups.
 - **Group header**: 34px, tinted with the group's color (alpha `14`), a 22px icon tile, a 13px semibold name, a chevron. Folded, it also shows the icon of the most urgent state inside. Its spaces are indented under a 1.5px line in the group's color.
 - **Space title**: 28px with 8px above it, 13px semibold, always lighter than its agents (alpha `cc` at rest); before it a 9px square, the picked icon, or the name's own emoji; after it the branch and ahead/behind.
 - **Agent row**: 26px, 12.5px regular, one 13px step further than its space: state icon, title, state and time. While it works, a second 11.5px line says what it is doing (43px in all).
 - **Subagent row**: 12px, one more 13px step, joined to its parent by a thin line.
-- **"+ Nouveau groupe"**: a dim 28px row at the end.
-- **Footer** (68px): two 5px bars, "5 h" and "7 j", with the percentage and the time left; buttons for machines, settings and folding.
+- **"+ New group"**: a dim 28px row at the end.
+- **Footer** (68px): two 5px bars, "5h" and "7d", with the percentage and the time left; buttons for machines, settings and folding.
 - **Rail** (60px): a mark and a state icon per space, a line and a tile per group, the two percentages.
 - **Journal pane**, to the right of the parent's terminal: title and state, the instructions behind a side line, messages with light Markdown, one line per tool colored by family (files `ansi4`, edits `ansi5`, commands `ansi3`, web and MCP `ansi6`), at most 4 lines of output each, then the result in a green-tinted card.
-- **Group window** (dialog, 520px): name, 12 swatches in a line, 51 icons under nine headings in an area that scrolls, the spaces as chips, then Dissolve, Cancel, Save. The icon area shrinks with the window, so the buttons always show.
+- **Group window** (dialog, 520px): name, 12 swatches in a line, 51 icons under nine headings in an area that scrolls, the spaces as chips, then Ungroup, Cancel, Save. The icon area shrinks with the window, so the buttons always show.
 
 ## How it behaves
 
-- **States**, most urgent first: blocked = "À valider", `blocked` color; working = "En cours", a turning ring, `working`; waiting for its subagents = an hourglass, not counted; quiet = "Silencieux", `ansi12`, working but nothing written for 5 minutes; done = "Terminé", `ansi10`; idle = "En pause", muted.
+- **States**, most urgent first: blocked = "Needs you", `blocked` color; working = "Working", a turning ring, `working`; waiting for its subagents = "Waiting on subagents", an hourglass, not counted; quiet = "Quiet", `ansi12`, working but nothing written for 5 minutes; done = "Done", `ansi10`; idle = "Idle", muted.
 - **Click** a counter: only that state, with the groups that match open. Click it again to go back. The person's folds don't change.
 - **Click** a space: select it. An agent: `pane.focus`. Claude Code's own subagent: its journal, reusing the tab's journal pane. A group header: fold.
 - **Hover** an agent: a pin button, and a chevron if it has subagents.
-- **Right-click** a space: rename, worktrees, group, color, icon, close. A group: edit, fold, dissolve (its spaces stay open).
-- **Drag** a space or a group (after 4px): a label follows the pointer, the original dims to 35%, a 3px line with a ring at its left end shows where it lands. Over a group's header the whole group lights up, and a folded one opens after 600ms for this drag only. A dashed "Sortir du groupe" target shows under the list while a grouped space is dragged. No line means that letting go changes nothing. Near the top or bottom edge the list scrolls. Letting go outside the list, or leaving the window, cancels.
+- **Right-click** a space: rename, worktrees, group, color, icon, close. A group: edit, fold, ungroup (its spaces stay open).
+- **Drag** a space or a group (after 4px): a label follows the pointer, the original dims to 35%, a 3px line with a ring at its left end shows where it lands. Over a group's header the whole group lights up, and a folded one opens after 600ms for this drag only. A dashed "Remove from group" target shows under the list while a grouped space is dragged. No line means that letting go changes nothing. Near the top or bottom edge the list scrolls. Letting go outside the list, or leaving the window, cancels.
 - A finished subagent counts as read after 5 seconds of its journal on screen, in the window in front; it stays listed, dimmed, until 10 minutes after its end.
 - Everything starts unfolded. A space without activity for 10 minutes dims slightly and never moves.
 
@@ -57,14 +57,14 @@ Herdr's `main` layout with a different sidebar, 330px wide (60px as a rail). Dar
 - `pane.split` gives the new pane the keyboard a moment later: the journal pane gives it back itself, once.
 - A journal is untrusted text: no links, no pictures, bounded sizes, linear parsing.
 - `stat` differs between Linux and macOS. The macOS path hasn't been tried on a Mac.
-- Dragging an agent does nothing. Subagents and "Silencieux" are for Claude Code on this computer only.
+- Dragging an agent does nothing. Subagents and "Quiet" are for Claude Code on this computer only.
 
 ## Done when
 
 - `herdr-app check mods/clockworks-side` passes, and `layout.switch {"name":"clockworks"}` shows one list in the sidebar.
-- With no stored groups, the list ends with "Nouveau groupe"; making one with a space moves that space under its header.
+- With no stored groups, the list ends with "New group"; making one with a space moves that space under its header.
 - For every pair of spaces, the line shown during a drag is where the space ends up; where there is no line, letting go changes nothing.
 - A Claude Code agent that starts two subagents shows both under it, with what they do; the counter counts the two of them, not the parent.
-- Clicking a finished subagent shows its instructions, tools and result; after 5 seconds it leaves "Terminés".
-- Dissolving a group leaves its spaces open, without a group.
-- Without `quota.json` the footer says "non relevé"; after a status line has run `quota.sh`, it shows both percentages.
+- Clicking a finished subagent shows its instructions, tools and result; after 5 seconds it leaves "Done".
+- Ungrouping leaves its spaces open, without a group.
+- Without `quota.json` the footer says "not set up"; after a status line has run `quota.sh`, it shows both percentages.

@@ -1,4 +1,4 @@
-// The sidebar's body: counters, "Pour toi", then the tree: spaces without a group, and the groups.
+// The sidebar's body: counters, "For you", then the tree: spaces without a group, and the groups.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, focused, layoutOptions, machines, panes, run, setAgentOrder, setShared, shared, spaces, terminals, window } from "herdr";
@@ -13,7 +13,8 @@ import { SpaceFacts, changeGroups, currentGroups, groupLabel, groupTile, looks, 
 import { icon } from "./menus.js";
 import { chevron, quiet, stateColor, stateIcon, text } from "./ui.js";
 
-const SHOWN_ASKS = 3, SHOWN_DONES = 2; // before "Pour toi" folds the rest
+const COUNTERS_IN_LINE = 320; // px: the narrowest list where the four labels fit side by side
+const SHOWN_ASKS = 3, SHOWN_DONES = 2; // before "For you" folds the rest
 // Each level starts one step further: space, agent, subagent. A group's spaces start at INSET.
 const PAD = 8, STEP = 13, INSET = 14;
 const LABELLED = new Set(["ask", "mute", "done"]); // states written out next to the time
@@ -80,22 +81,25 @@ export class SideList {
 
   // ------------------------------------------------------------- counters
 
-  counters(t, counts) {
-    return h_flex().flex_none().px(8).pt(2).pb(10).gap(6).children(FILTERS.map(({ id, label }) => {
+  counters(t, counts, width) {
+    const tiles = FILTERS.map(({ id, label }) => {
       const n = counts[id], on = this.filter === id, color = stateColor(t, id), hot = id === "ask" && n > 0;
       const ink = hot ? t.chrome : n || on ? color : t.muted;
-      return v_flex().id(`count-${id}`).flex_1().min_w(0).h(50).px(8).gap(1).justify_center().rounded(9)
+      return v_flex().id(`count-${id}`).flex_1().min_w(0).h(50).px(6).gap(1).justify_center().rounded(9)
         .bg(hot ? t.blocked : t.hover).border(1.5).border_color(on ? (hot ? t.foreground : color) : hot ? t.blocked : "#00000000")
         .cursor_pointer().when(!hot, el => el.hover(s => s.bg(t.selected)))
-        .tooltip(on ? "Tout afficher" : `N’afficher que : ${label.toLowerCase()}`)
-        .accessibility_label(`${label} : ${n}`)
+        .tooltip(on ? "Show everything" : `Show only: ${label}`)
+        .accessibility_label(`${label}: ${n}`)
         .on_click((_e, cx) => { this.filter = on ? null : id; cx.notify(); })
         .child(div().text_size(18).line_height("21px").font_semibold().text_color(ink).child(String(n)))
         .child(text().text_size(11).line_height("14px").font_medium().text_color(ink).child(label));
-    }));
+    });
+    const row = list => h_flex().gap(6).children(list);
+    return v_flex().flex_none().px(8).pt(2).pb(10).gap(6)
+      .children(width >= COUNTERS_IN_LINE ? [row(tiles)] : [row(tiles.slice(0, 2)), row(tiles.slice(2))]);
   }
 
-  // ------------------------------------------------------------ "Pour toi"
+  // ------------------------------------------------------------ "For you"
 
   cards(t, tree, now) {
     const { asks, dones } = forYou(tree);
@@ -111,11 +115,11 @@ export class SideList {
           .child(text().flex_1().font_semibold().text_color(t.foreground).child(n.title))
           .child(div().flex_none().text_size(11.5).text_color(t.blocked).child(time(n))))
         .child(h_flex().items_center().justify_between().gap(10)
-          .child(text().flex_1().text_size(12.5).text_color(t.muted).tooltip(n.msg || "Attend ta réponse")
-            .child(`${n.spaceName} · ${n.msg || "attend ta réponse"}`))
+          .child(text().flex_1().text_size(12.5).text_color(t.muted).tooltip(n.msg || "Waiting for your answer")
+            .child(`${n.spaceName} · ${n.msg || "waiting for your answer"}`))
           .child(h_flex().id(`ask-open-${n.key}`).flex_none().h(28).px(12).items_center().rounded(7).bg(t.blocked).text_color(t.chrome)
             .text_size(12.5).font_semibold().cursor_pointer().hover(s => s.opacity(0.88))
-            .on_click((_e, cx) => { cx.stop_propagation(); this.open(n); }).child("Ouvrir")))))
+            .on_click((_e, cx) => { cx.stop_propagation(); this.open(n); }).child("Open")))))
       .children(shownDones.map(n => h_flex().id(`done-${n.key}`).flex_none().h(36).px(12).gap(8).items_center().rounded(10).bg(`${t.ansi10}14`)
         .cursor_pointer().hover(s => s.bg(`${t.ansi10}24`)).on_click(() => this.open(n))
         .child(stateIcon(t, "done", 15))
@@ -124,7 +128,7 @@ export class SideList {
       .when(hidden > 0 || this.more, el => el.child(h_flex().id("for-you-more").flex_none().h(24).px(12).items_center().rounded(7)
         .text_size(11.5).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => { this.more = !this.more; cx.notify(); })
-        .child(this.more ? "Réduire" : `et ${hidden} de plus`)));
+        .child(this.more ? "Show less" : `and ${hidden} more`)));
   }
 
   // ----------------------------------------------------------------- rows
@@ -146,11 +150,11 @@ export class SideList {
     const foldable = under.length > 0 && !this.filter && !urgent && (folded || over);
     const foldButton = () => quiet(h_flex().id(`fold-${node.key}`).flex_none().h(18).px(3).gap(2).items_center().rounded(4).text_size(11.5)
       .text_color(folded ? stateColor(t, mostUrgent(flatten(under).map(newsOf))) : t.dim)
-      .hover(s => s.bg(t.hover)).tooltip(folded ? "Afficher les sous-agents" : "Masquer les sous-agents"))
+      .hover(s => s.bg(t.hover)).tooltip(folded ? "Show subagents" : "Hide subagents"))
       .on_click((_e, cx) => { cx.stop_propagation(); this.fold("helpers.folded", node.key, !folded, cx); })
       .child(chevron(t, !folded)).when(folded, el => el.child(String(under.length)));
     const pinButton = () => quiet(h_flex().id(`pin-${node.key}`).flex_none().p(2).rounded(4).text_color(t.dim)
-      .hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip(node.pinned ? "Désépingler" : "Épingler en tête de son space"))
+      .hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip(node.pinned ? "Unpin" : "Pin to the top of its space"))
       .on_click((_e, cx) => { cx.stop_propagation(); run("terminal.pin", { terminal: node.address, pinned: !node.pinned }); })
       .child(svg(`mods/workspace-chrome/${node.pinned && over ? "pin-off" : "pin"}.svg`).size(12));
 
@@ -168,7 +172,7 @@ export class SideList {
     const row = h_flex().id(`row-${node.key}`).relative().flex_none().h(height).pl(PAD + STEP * (depth + 1)).pr(8).gap(7).items_start().rounded(7)
       .bg(shown ? t.selected : state === "ask" ? `${t.blocked}21` : "#00000000").when(!this.drag.on, el => el.hover(s => s.bg(t.hover))).cursor_pointer()
       .when(Boolean(node.read), el => el.opacity(0.65))
-      .tooltip([node.title, node.read ? "Terminé, lu" : STATES[state].label, node.activity].filter(Boolean).join("\n"))
+      .tooltip([node.title, node.read ? "Done, read" : STATES[state].label, node.activity].filter(Boolean).join("\n"))
       .on_hover((entered, cx) => {
         if (entered) this.hovered = node.key;
         else if (this.hovered === node.key) this.hovered = null;
@@ -203,7 +207,7 @@ export class SideList {
       .when(resting && !open && Boolean(r.agents.length), el => el.child(h_flex().flex_none().gap(5).items_center().text_size(11.5).text_color(t.muted)
         .child(stateIcon(t, "idle", 12)).when(Boolean(r.at), el => el.child(duration(now - r.at)))))
       .child(r.agents.length ? quiet(h_flex().id(`space-fold-${space.id}`).flex_none().size(18).items_center().justify_center().rounded(4)
-        .hover(s => s.bg(t.hover)).tooltip(open ? "Replier" : "Déplier"))
+        .hover(s => s.bg(t.hover)).tooltip(open ? "Fold" : "Expand"))
         .on_click((_e, cx) => { cx.stop_propagation(); if (!this.filter) this.fold("spaces.active", space.id, !open, cx); })
         .child(chevron(t, open)) : div().flex_none().w(18));
     // A folded space still says what is most urgent in it.
@@ -255,7 +259,7 @@ export class SideList {
     else if (open) {
       const at = rows.length;
       rows.push(v_flex().flex_none().on_mouse_move((_e, cx) => this.overGroup(g, true, at, cx))
-        .child(wrap(div().px(PAD).py(5).text_size(12).text_color(t.dim).child("Glisse un space ici."))));
+        .child(wrap(div().px(PAD).py(5).text_size(12).text_color(t.dim).child("Drag a space here."))));
     }
     // Aimed at as a whole, or taken away as a whole.
     if (lit || away) for (let i = from; i < rows.length; i++) {
@@ -280,7 +284,7 @@ export class SideList {
       .child(h_flex().id(`group-${g.id}`).h(34).px(PAD).gap(9).items_center().rounded(8)
       .border(2).border_color(lit ? fill : "#00000000")
       .bg(active ? t.selected : `${fill}${lit ? "40" : "14"}`).when(!this.drag.on, el => el.hover(s => s.bg(`${fill}24`))).cursor_pointer()
-      .tooltip([g.name, g.state && STATES[g.state].label].filter(Boolean).join(" · ")).accessibility_label(`Groupe ${label}`)
+      .tooltip([g.name, g.state && STATES[g.state].label].filter(Boolean).join(" · ")).accessibility_label(`Group ${label}`)
       .on_mouse_down("left", e => this.drag.press("group", g.id, e, click))
       .on_mouse_down("right", () => openGroupMenu(g))
       .child(groupTile(g, t))
@@ -306,7 +310,7 @@ export class SideList {
   newGroup(t) {
     return h_flex().id("new-group").flex_none().h(28).mt(8).px(PAD).gap(8).items_center().rounded(7).text_size(12).text_color(t.dim)
       .cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)).on_click(() => openGroupEditor({}))
-      .child(icon("plus", 13)).child("Nouveau groupe");
+      .child(icon("plus", 13)).child("New group");
   }
 
   // Below the list, so that showing it moves no row.
@@ -316,10 +320,10 @@ export class SideList {
       .border(lit ? 2 : 1.5).when(!lit, el => el.border_dashed()).border_color(lit ? t.foreground : t.muted).bg(lit ? t.selected : t.hover)
       .text_size(12.5).font_medium().text_color(lit ? t.foreground : t.muted)
       .on_mouse_move((_e, cx) => this.drag.aim({ kind: "out" }, null, cx))
-      .child(icon("minus", 14)).child("Sortir du groupe");
+      .child(icon("minus", 14)).child("Remove from group");
   }
 
-  render(t) {
+  render(t, width) {
     const { now, sp, tree, groups } = this.model();
     const ms = machines(), counts = countStates(tree), world = this.world(now, sp);
     const { loose, groups: shown } = arrange(filterTree(tree, this.filter), groups);
@@ -349,13 +353,13 @@ export class SideList {
       .on_window_mouse_move((e, cx) => this.drag.move(e, cx))
       .on_window_mouse_up("left", (_e, cx) => this.drag.release(cx))
       .on_mouse_move((_e, cx) => this.drag.settle(cx))
-      .child(this.counters(t, counts))
+      .child(this.counters(t, counts, width))
       .when(Boolean(cards), el => el.child(cards))
       .child(v_flex().id("clockworks-tree").flex_1().min_h(0).px(7).pb(8).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_window_mouse_move(e => this.drag.moveInTree(e))
         .children(rows)
         .when(rows.length === 0, el => el.child(div().px(9).py(8).text_size(12).text_color(t.muted)
-          .child(this.filter ? "Aucun agent dans cet état." : "Aucun space ouvert.")))
+          .child(this.filter ? "No agent in this state." : "No open space.")))
         .when(!this.filter && sp.length > 0, el => el.child(this.newGroup(t))))
       .when(this.drag.grouped, el => el.child(this.dropOut(t)))
       .children(this.drag.on ? [this.dragLabel(t, sp, groups, world)].filter(Boolean) : []);
@@ -389,7 +393,7 @@ export class SideList {
     const active = g.folded && g.rows.some(r => r.space.active);
     return v_flex().flex_none().pt(4).border_t(1).border_color(t.border).child(
       h_flex().id(`railgroup-${g.id}`).flex_none().h(30).gap(6).items_center().justify_center().rounded(7)
-        .bg(active ? t.selected : "#00000000").hover(s => s.bg(t.hover)).cursor_pointer().tooltip(label).accessibility_label(`Groupe ${label}`)
+        .bg(active ? t.selected : "#00000000").hover(s => s.bg(t.hover)).cursor_pointer().tooltip(label).accessibility_label(`Group ${label}`)
         .on_click(() => changeGroups(groups => foldGroup(groups, g.id, !g.folded)))
         .on_mouse_down("right", () => openGroupMenu(g))
         .child(groupTile(g, t)).when(g.folded && Boolean(g.state), el => el.child(stateIcon(t, g.state, 15))));

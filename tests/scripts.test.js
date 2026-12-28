@@ -31,7 +31,7 @@ test("quota.sh: keeps the latest limits, whatever it is given", { skip: spawnSyn
   const before = readFileSync(file, "utf8");
   for (const input of ["", "nope", "{}", '{"rate_limits":null}']) assert.equal(sh(script, [], { env, input }).status, 0);
   assert.equal(readFileSync(file, "utf8"), before);
-  writeFileSync(file, "illisible");
+  writeFileSync(file, "unreadable");
   assert.equal(send(50).five_hour.used_percentage, 50);
   assert.deepEqual(readdirSync(dir), ["quota.json"], "no temporary file left");
   assert.equal(sh(script, [], { env: { CLAUDE_CONFIG_DIR: join(dir, "absent") }, input: "{}" }).status, 0);

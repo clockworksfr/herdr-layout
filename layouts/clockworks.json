@@ -5,39 +5,39 @@
   "options": {
     "activity_line": {
       "kind": "switch",
-      "label": "Ligne d’activité",
-      "description": "Ce que fait chaque agent en cours, sous son nom.",
+      "label": "Activity line",
+      "description": "What each working agent is doing, under its name.",
       "default": true
     },
     "read_after": {
       "kind": "choice",
-      "label": "Sous-agent terminé : lu après",
-      "description": "Temps passé sur son journal avant qu’il quitte les Terminés.",
+      "label": "Subagent read after",
+      "description": "How long a finished subagent’s journal stays on screen before it leaves Done.",
       "default": "5",
       "choices": [
         {
           "value": "3",
-          "label": "3 s"
+          "label": "3s"
         },
         {
           "value": "5",
-          "label": "5 s"
+          "label": "5s"
         },
         {
           "value": "10",
-          "label": "10 s"
+          "label": "10s"
         }
       ]
     },
     "pane_gaps": {
       "kind": "choice",
-      "label": "Espace entre les terminaux",
-      "description": "Espace entre deux terminaux côte à côte.",
+      "label": "Pane gaps",
+      "description": "Space between split panes.",
       "default": "8",
       "choices": [
         {
           "value": "off",
-          "label": "Aucun"
+          "label": "Off"
         },
         {
           "value": "4",
@@ -183,49 +183,49 @@
     },
     "sidebar_button": {
       "kind": "choice",
-      "label": "Bouton de la barre latérale",
-      "description": "Ce que fait le bouton de la barre latérale.",
+      "label": "Sidebar button",
+      "description": "What clicking the sidebar button does.",
       "default": "rail",
       "choices": [
         {
           "value": "rail",
-          "label": "Replier"
+          "label": "Fold to rail"
         },
         {
           "value": "hide",
-          "label": "Masquer"
+          "label": "Hide"
         }
       ]
     },
     "space_marks": {
       "kind": "choice",
-      "label": "Repère des spaces",
-      "description": "Comment chaque space est repéré dans la barre.",
+      "label": "Space marks",
+      "description": "How spaces are marked in the sidebar.",
       "default": "color",
       "choices": [
         {
           "value": "color",
-          "label": "Couleur"
+          "label": "Color"
         },
         {
           "value": "letter",
-          "label": "Lettre"
+          "label": "Letter"
         }
       ]
     },
     "helpers": {
       "kind": "choice",
-      "label": "Sous-agents",
-      "description": "Comment les sous-agents apparaissent au départ. Tes propres replis sont gardés.",
+      "label": "Subagents",
+      "description": "How subagents start in the list. Your own folds are kept.",
       "default": "show",
       "choices": [
         {
           "value": "show",
-          "label": "Dépliés"
+          "label": "Show"
         },
         {
           "value": "folded",
-          "label": "Repliés"
+          "label": "Folded"
         }
       ]
     }

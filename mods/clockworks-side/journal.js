@@ -32,14 +32,14 @@ function path(value, home) {
 export function describeCall(name, input, home) {
   const i = input && typeof input === "object" ? input : {};
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name ?? "");
-  const label = mcp ? `${mcp[1].replace(/_/g, " ")} : ${mcp[2].replace(/_/g, " ")}` : oneLine(name || "Outil", 60);
+  const label = mcp ? `${mcp[1].replace(/_/g, " ")}: ${mcp[2].replace(/_/g, " ")}` : oneLine(name || "Tool", 60);
   const file = i.file_path ?? i.notebook_path, about = familyOf(name);
   if (about.family === "run" && typeof i.command === "string") {
     const said = oneLine(i.description ?? ""), command = oneLine(i.command, 240);
     return { ...about, name: label, target: said || command, shell: true, command: said ? command : "" };
   }
   if (file) return { ...about, name: label, target: path(file, home) };
-  if (i.pattern) return { ...about, name: label, target: `« ${oneLine(i.pattern, 80)} »${i.path ? ` dans ${path(i.path, home)}` : ""}` };
+  if (i.pattern) return { ...about, name: label, target: `“${oneLine(i.pattern, 80)}”${i.path ? ` in ${path(i.path, home)}` : ""}` };
   const said = i.description || i.command || i.url || i.query || i.skill || i.prompt || Object.values(i).find(v => typeof v === "string") || "";
   return { ...about, name: label, target: oneLine(said) };
 }

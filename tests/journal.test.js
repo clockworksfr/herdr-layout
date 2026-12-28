@@ -14,33 +14,33 @@ const wrap = (head, tail, meta = {}, cut = 0) => `@@ journal 1:2 ${cut}\n@@ meta
 const text = t => [{ type: "text", text: t }];
 
 test("instructions, a tool and its output, the result handed back", () => {
-  const ask = line("user", "Compte les fichiers");
+  const ask = line("user", "Count the files");
   const j = readJournal(wrap([line("user", "note", { isMeta: true }), ask], [
-    ask, line("assistant", [{ type: "thinking", thinking: "secret" }, ...text("Je compte.")], { stop: "tool_use" }),
+    ask, line("assistant", [{ type: "thinking", thinking: "secret" }, ...text("Counting.")], { stop: "tool_use" }),
     line("assistant", [{ type: "tool_use", id: "1", name: "Bash", input: { command: "ls\n| wc" } }]),
-    line("user", [{ type: "tool_result", tool_use_id: "1", content: text(Array(50).fill("ligne").join("\n")) }]),
-    line("assistant", [{ type: "tool_use", id: "2", name: "SubagentHandback", input: { message: "Il y en a 12." } }]),
+    line("user", [{ type: "tool_result", tool_use_id: "1", content: text(Array(50).fill("line").join("\n")) }]),
+    line("assistant", [{ type: "tool_use", id: "2", name: "SubagentHandback", input: { message: "There are 12." } }]),
     line("user", [{ type: "tool_result", tool_use_id: "2", content: "ok" }]),
   ], { finished: true }));
-  assert.equal(j.prompt, "Compte les fichiers");
+  assert.equal(j.prompt, "Count the files");
   assert.equal(j.finished, true);
   assert.deepEqual(j.entries.map(e => e.kind), ["text", "tool", "result"]);
   assert.equal(j.entries[1].target, "ls | wc");
   assert.equal(j.entries[1].output.split("\n").length, 5);
-  assert.equal(j.entries[2].text, "Il y en a 12.");
+  assert.equal(j.entries[2].text, "There are 12.");
   assert.ok(!JSON.stringify(j).includes("secret"));
 });
 
 test("without a hand-back, the last message that ends the turn is the result", () => {
   const kinds = tail => readJournal(wrap([], tail)).entries.map(e => e.kind);
   assert.deepEqual(kinds([line("assistant", text("a"), { stop: "tool_use" }), line("assistant", text("b"), { stop: "end_turn" })]), ["text", "result"]);
-  assert.deepEqual(kinds([line("assistant", text("b"), { stop: "end_turn" }), line("user", "encore")]), ["text", "user"]);
+  assert.deepEqual(kinds([line("assistant", text("b"), { stop: "end_turn" }), line("user", "more")]), ["text", "user"]);
 });
 
 test("cut lines, invalid JSON, odd shapes and escapes do not break it", () => {
   const j = readJournal(wrap(["{oops"], ['ncated"}', '{"type":"user"', "null", line("assistant", [null, 3, { type: "tool_use", id: "1" }]), line("user", 12),
-    line("assistant", text("\u001b[31mrouge\u001b[0m\u0000")), line("user", "<system-reminder>caché</system-reminder>")]));
-  assert.deepEqual(j.entries.map(e => e.text ?? e.name), ["Outil", "rouge"]);
+    line("assistant", text("\u001b[31mred\u001b[0m\u0000")), line("user", "<system-reminder>hidden</system-reminder>")]));
+  assert.deepEqual(j.entries.map(e => e.text ?? e.name), ["Tool", "red"]);
   assert.equal(readJournal(""), null);
   assert.deepEqual(readJournal("@@ missing"), { missing: true });
   assert.deepEqual(readJournal("@@ same 1:2"), { same: true });
@@ -61,14 +61,14 @@ test("journal.sh: bounded, unchanged files skipped, ids checked", () => {
   try {
     mkdirSync(dir, { recursive: true });
     const log = join(dir, `agent-${id}.jsonl`);
-    writeFileSync(log, `${JSON.stringify({ type: "attachment", x: "y".repeat(300000) })}\n${line("user", "Consigne")}\n`);
+    writeFileSync(log, `${JSON.stringify({ type: "attachment", x: "y".repeat(300000) })}\n${line("user", "Instructions")}\n`);
     for (let i = 0; i < 15; i++) appendFileSync(log, `${line("assistant", text(`${i}${"z".repeat(60000)}`))}\n`);
-    appendFileSync(log, `${line("assistant", text("w".repeat(400000)))}\n${line("assistant", text("fin"), { stop: "end_turn" })}\n{"type":"assistant","mess`);
+    appendFileSync(log, `${line("assistant", text("w".repeat(400000)))}\n${line("assistant", text("end"), { stop: "end_turn" })}\n{"type":"assistant","mess`);
     const out = sh(id, "-"), j = readJournal(out);
     assert.ok(out.length < 1.1e6);
-    assert.equal(j.prompt, "Consigne");
+    assert.equal(j.prompt, "Instructions");
     assert.equal(j.cut, true);
-    assert.equal(j.entries.at(-1).text, "fin");
+    assert.equal(j.entries.at(-1).text, "end");
     assert.deepEqual(readJournal(sh(id, j.stamp)), { same: true });
     appendFileSync(log, "\n");
     assert.ok(readJournal(sh(id, j.stamp)).stamp);

@@ -1,4 +1,4 @@
-// The window to make or change a group. Nothing is stored before "Enregistrer".
+// The window to make or change a group. Nothing is stored before "Save".
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { closeOverlay, props, settings, shared, spaces } from "herdr";
@@ -17,7 +17,7 @@ export class GroupEditor {
     this.icon = icon;
     this.spaces = new Set(group?.spaces ?? (space ? [space] : []));
     this.name = group?.name ?? "";
-    this.input = InputState.new({ value: this.name, placeholder: "Nom du groupe" });
+    this.input = InputState.new({ value: this.name, placeholder: "Group name" });
     this.input.on("change", (_e, cx) => { this.name = this.input.value(); cx.notify(); });
     this.input.on("submit", () => this.save());
     this.typing = true;
@@ -47,8 +47,8 @@ export class GroupEditor {
     return h_flex().id(`edit-space-${space.id}`).flex_none().h(28).px(10).gap(7).items_center().rounded(7).max_w(200).cursor_pointer()
       .border(1).border_color(on ? "#00000000" : t.input).bg(on ? t.raised : "#00000000").hover(s => s.bg(t.selected))
       .text_size(12.5).text_color(on ? t.foreground : t.muted)
-      .tooltip(on ? "Retirer du groupe" : elsewhere ? `Prendre dans « ${other.name} »` : "Ajouter au groupe")
-      .accessibility_label(`${space.name} : ${on ? "dans le groupe" : "hors du groupe"}`)
+      .tooltip(on ? "Remove from group" : elsewhere ? `Take from “${other.name}”` : "Add to group")
+      .accessibility_label(`${space.name}: ${on ? "in the group" : "not in the group"}`)
       .on_click((_e, cx) => { if (on) this.spaces.delete(space.id); else this.spaces.add(space.id); cx.notify(); })
       .child(spaceMark(space, t, color, look?.icon))
       .child(div().min_w(0).truncate().child(spaceLabel(space)))
@@ -81,21 +81,21 @@ export class GroupEditor {
     return v_flex().id("group-edit").track_focus(this.focus).w_full().min_h(0).p(20).gap(13).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => { if (e.key === "escape") { this.close(); cx.stop_propagation(); } })
       .child(h_flex().flex_none().gap(12).items_center().child(groupTile(this, t, 32))
-        .child(div().text_size(18).font_semibold().child(this.group ? "Modifier le groupe" : "Nouveau groupe")))
-      .when(this.gone, el => el.child(label("Ce groupe n’existe plus.")))
-      .child(field("Nom", Input.new(this.input).h(36).px(11).rounded(8).border_1().border_color(this.typing ? t.accent : t.input)
+        .child(div().text_size(18).font_semibold().child(this.group ? "Edit group" : "New group")))
+      .when(this.gone, el => el.child(label("This group no longer exists.")))
+      .child(field("Name", Input.new(this.input).h(36).px(11).rounded(8).border_1().border_color(this.typing ? t.accent : t.input)
         .bg(t.background).text_size(14).text_color(t.foreground)))
-      .child(field("Couleur", colors))
-      .child(field("Icône, ou un emoji au début du nom", icons, true))
-      .child(field("Spaces du groupe", h_flex().id("edit-spaces").flex_wrap().gap(6).max_h(64).overflow_y_scrollbar().mode("hover")
+      .child(field("Color", colors))
+      .child(field("Icon, or an emoji at the start of the name", icons, true))
+      .child(field("Spaces in the group", h_flex().id("edit-spaces").flex_wrap().gap(6).max_h(64).overflow_y_scrollbar().mode("hover")
         .children(spaces().map(space => this.chip(t, space, groups, picked)))))
       .child(h_flex().flex_none().gap(8).items_center()
-        .when(Boolean(this.group), el => el.child(button("edit-dissolve", "Dissoudre le groupe", "#00000000", t.blocked, () => {
+        .when(Boolean(this.group), el => el.child(button("edit-dissolve", "Ungroup", "#00000000", t.blocked, () => {
           this.close();
           changeGroups(all => dissolve(all, this.id));
-        }).tooltip("Ses spaces restent ouverts, sans groupe.")))
+        }).tooltip("Its spaces stay open, without a group.")))
         .child(div().flex_1())
-        .child(button("edit-cancel", "Annuler", t.raised, t.foreground, () => this.close()))
-        .child(button("edit-save", "Enregistrer", t.accent, t.accent_foreground, () => { if (ready) this.save(); }).opacity(ready ? 1 : 0.5)));
+        .child(button("edit-cancel", "Cancel", t.raised, t.foreground, () => this.close()))
+        .child(button("edit-save", "Save", t.accent, t.accent_foreground, () => { if (ready) this.save(); }).opacity(ready ? 1 : 0.5)));
   }
 }

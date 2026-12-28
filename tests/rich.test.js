@@ -9,21 +9,21 @@ const md = text => R.markdown(text).map(b => b.type === "code" ? `code(${b.lang}
 const raw = pieces => pieces.map(p => p.t).join("");
 
 test("inline: bold and code; an open mark stays as written", () => {
-  assert.equal(show(R.inline("un **gras**, du `code` et ``a`b``.")), "un <bold:gras>, du <code:code> et <code:a`b>.");
-  for (const same of ["un ** seul", "`ouvert", "2 ** 3 ** 4", "**", "****", "**ouvert", "a ``b` c", "[lien](https://x.fr) ![i](https://x.fr/a.png) <b>x</b>"]) assert.equal(show(R.inline(same)), same);
+  assert.equal(show(R.inline("a **bold**, some `code` and ``a`b``.")), "a <bold:bold>, some <code:code> and <code:a`b>.");
+  for (const same of ["one ** alone", "`open", "2 ** 3 ** 4", "**", "****", "**open", "a ``b` c", "[link](https://x.dev) ![i](https://x.dev/a.png) <b>x</b>"]) assert.equal(show(R.inline(same)), same);
   assert.equal(show(R.inline("`**`")), "<code:**>");
 });
 
 test("blocks", () => {
-  assert.deepEqual(md("# Titre\n\n\ntexte\n- a\n  * b\n12. c\n> dit\n---\n#pas un titre"),
-    ["heading Titre", "gap", "line texte", "item a", "item b", "item c", "quote dit", "rule", "line #pas un titre"]);
+  assert.deepEqual(md("# Title\n\n\ntext\n- a\n  * b\n12. c\n> said\n---\n#not a title"),
+    ["heading Title", "gap", "line text", "item a", "item b", "item c", "quote said", "rule", "line #not a title"]);
   assert.deepEqual(R.markdown("  - b\n3) c").map(b => [b.depth, b.mark]), [[1, "•"], [0, "3)"]]);
-  assert.deepEqual(md("| a | `b|c` |\n|---|:-:|\n| 1 \\| 2 |\nfin"), ["table a,<code:b|c>/1 | 2,", "line fin"]);
+  assert.deepEqual(md("| a | `b|c` |\n|---|:-:|\n| 1 \\| 2 |\nend"), ["table a,<code:b|c>/1 | 2,", "line end"]);
   assert.deepEqual(md("a | b\nc"), ["line a | b", "line c"]);
 });
 
 test("fences: closed, longer, never closed", () => {
-  assert.deepEqual(md("```\n# x\n**y**\n```\nfin"), ["code()# x/**y**", "line fin"]);
+  assert.deepEqual(md("```\n# x\n**y**\n```\nend"), ["code()# x/**y**", "line end"]);
   assert.deepEqual(md("````md\n```\n````"), ["code(md)```"]);
   assert.deepEqual(md("```js\nconst a = 1;"), ["code(js)<keyword:const> a = <number:1>;"]);
   assert.deepEqual(md("```"), ["code()"]);
@@ -31,9 +31,9 @@ test("fences: closed, longer, never closed", () => {
 });
 
 test("code: comments, strings, keywords, numbers; nothing is lost", () => {
-  const js = lang => R.highlight(['const a = "x // y"; // fin', "/* ouvert", "encore */ return 12", "'pas fermé"], lang).map(show);
-  assert.deepEqual(js("js"), ['<keyword:const> a = <string:"x // y">; <comment:// fin>', "<comment:/* ouvert>", "<comment:encore */> <keyword:return> <number:12>", "<string:'pas fermé>"]);
-  assert.deepEqual(js("inconnu").join("").includes("<"), false);
+  const js = lang => R.highlight(['const a = "x // y"; // end', "/* open", "more */ return 12", "'not closed"], lang).map(show);
+  assert.deepEqual(js("js"), ['<keyword:const> a = <string:"x // y">; <comment:// end>', "<comment:/* open>", "<comment:more */> <keyword:return> <number:12>", "<string:'not closed>"]);
+  assert.deepEqual(js("unknown").join("").includes("<"), false);
   assert.equal(R.highlight(["x"], "constructor")[0][0].t, "x");
   assert.equal(show(R.highlight(["echo a#b # c"], "sh")[0]), "echo a#b <comment:# c>");
   assert.equal(show(R.highlight(["SELECT 1 -- x"], "sql")[0]), "<keyword:SELECT> <number:1> <comment:-- x>");
@@ -44,17 +44,17 @@ test("code: comments, strings, keywords, numbers; nothing is lost", () => {
 test("commands: programs, strings, paths", () => {
   assert.equal(show(R.command("A=1 sudo npm test -- 'x y' | grep -n a > /tmp/o.log && ./run.sh")),
     "A=1 <program:sudo> <program:npm> test -- <string:'x y'> <comment:|> <program:grep> -n a > <path:/tmp/o.log> <comment:&&> <program:./run.sh>");
-  for (const odd of ['echo "ouvert', "|||", "", "'", 'a "\\']) assert.equal(raw(R.command(odd)), odd);
+  for (const odd of ['echo "open', "|||", "", "'", 'a "\\']) assert.equal(raw(R.command(odd)), odd);
 });
 
 test("outputs: diff, errors, successes, paths", () => {
   const out = (text, o) => R.outputLines(text, o).map(show);
-  assert.deepEqual(out("1 error\n0 errors\n✔ fini\nrien", { family: "run" }), ["<bad:1 error>", "<good:0 errors>", "<good:✔ fini>", "rien"]);
+  assert.deepEqual(out("1 error\n0 errors\n✔ finished\nnothing", { family: "run" }), ["<bad:1 error>", "<good:0 errors>", "<good:✔ finished>", "nothing"]);
   assert.deepEqual(out("src/a.js:3:throw error", { family: "read" }), ["<path:src/a.js:3:>throw error"]);
   assert.deepEqual(out("ok", { family: "run", failed: true }), ["<bad:ok>"]);
   assert.deepEqual(out("diff --git a/x b/x\n-a\n+b", { family: "run" }), ["<comment:diff --git a/x b/x>", "<removed:-a>", "<added:+b>"]);
   assert.deepEqual(["/etc/hosts", "~/a", "…/a/b.js", "src/a.js", "a/b/c"].map(R.isPath), [true, true, true, true, true]);
-  assert.deepEqual(["et/ou", "12/2026", "28/12/2026", "https://a.fr/b", "/", "a"].map(R.isPath), [false, false, false, false, false, false]);
+  assert.deepEqual(["and/or", "12/2026", "28/12/2026", "https://a.dev/b", "/", "a"].map(R.isPath), [false, false, false, false, false, false]);
 });
 
 test("tools have a family", () => {
@@ -71,12 +71,12 @@ test("hostile text: fast, and nothing is lost", () => {
     R.command(text); R.outputLines(text, { family: "run" });
   }
   assert.ok(performance.now() - started < 3000, `${performance.now() - started} ms`);
-  const long = "mot **gras** ".repeat(400);
+  const long = "word **bold** ".repeat(400);
   assert.deepEqual(R.markdown(long), [{ type: "line", spans: [{ t: long, s: null }] }]);
 });
 
 test("a journal styles its latest text first, within a limit", () => {
-  const text = "un **mot** `ici` ".repeat(100).trim();
+  const text = "a **word** `here` ".repeat(100).trim();
   const blocks = Array.from({ length: 60 }, () => ({ kind: "text", text }));
   const dressed = R.dress(blocks);
   assert.equal(dressed.length, 60);

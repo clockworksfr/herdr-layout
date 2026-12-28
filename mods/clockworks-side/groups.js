@@ -8,13 +8,13 @@ export const LOOKS = "clockworks.looks"; // shared: space -> { color?, icon? }, 
 // The first six are the theme's, under the names Herdr's own sidebars store; the others are this
 // mod's, as [on a dark theme, on a light one].
 const THEME_COLORS = [
-  ["ansi6", "Cyan"], ["ansi3", "Jaune"], ["ansi4", "Bleu"],
-  ["ansi5", "Magenta"], ["ansi2", "Vert"], ["ansi1", "Rouge"],
+  ["ansi6", "Cyan"], ["ansi3", "Yellow"], ["ansi4", "Blue"],
+  ["ansi5", "Magenta"], ["ansi2", "Green"], ["ansi1", "Red"],
 ];
 export const PALETTE = [
   ...THEME_COLORS,
-  ["orange", "Orange"], ["pink", "Rose"], ["indigo", "Indigo"],
-  ["turquoise", "Turquoise"], ["lime", "Citron"], ["gray", "Gris"],
+  ["orange", "Orange"], ["pink", "Pink"], ["indigo", "Indigo"],
+  ["turquoise", "Turquoise"], ["lime", "Lime"], ["gray", "Gray"],
 ];
 export const OWN_COLORS = {
   orange: ["#e39a5f", "#b5651d"], pink: ["#e6a0d0", "#b4488a"], indigo: ["#8488e0", "#4f52c0"],
@@ -28,15 +28,15 @@ export const sharedColor = (token, dark = true) => OWN_COLORS[token]?.[dark ? 0 
 
 // Never rename an id: they are stored. The pictures are icons/groups/<id>.svg.
 export const ICON_THEMES = [
-  ["Code et technique", [["code", "Code"], ["terminal", "Terminal"], ["wrench", "Outil"], ["bug", "Bug"], ["branch", "Branche"], ["cpu", "Processeur"], ["bot", "Robot"]]],
-  ["Serveur et réseau", [["server", "Serveur"], ["database", "Base de données"], ["disk", "Disque"], ["cloud", "Nuage"], ["network", "Réseau"], ["wifi", "Wi-Fi"], ["globe", "Globe"], ["shield", "Bouclier"]]],
-  ["Maison", [["house", "Maison"], ["lamp", "Lampe"], ["key", "Clé"], ["car", "Voiture"]]],
-  ["Commerce", [["case", "Mallette"], ["bag", "Sac"], ["cart", "Panier"], ["card", "Carte bancaire"], ["coins", "Pièces"], ["chart", "Graphique"]]],
-  ["Création et médias", [["palette", "Palette"], ["pen", "Plume"], ["camera", "Appareil photo"], ["film", "Film"], ["music", "Musique"], ["book", "Livre"]]],
-  ["Jeux et loisirs", [["game", "Jeu"], ["dice", "Dés"], ["trophy", "Trophée"], ["beer", "Bière"], ["coffee", "Café"]]],
-  ["Nature", [["leaf", "Feuille"], ["tree", "Sapin"], ["sun", "Soleil"], ["mountain", "Montagne"], ["paw", "Patte"]]],
-  ["Science", [["flask", "Fiole"], ["atom", "Atome"], ["microscope", "Microscope"], ["brain", "Cerveau"]]],
-  ["Divers", [["map", "Carte"], ["plane", "Avion"], ["star", "Étoile"], ["spark", "Étincelle"], ["heart", "Cœur"], ["bell", "Cloche"]]],
+  ["Code", [["code", "Code"], ["terminal", "Terminal"], ["wrench", "Wrench"], ["bug", "Bug"], ["branch", "Branch"], ["cpu", "Chip"], ["bot", "Robot"]]],
+  ["Servers and network", [["server", "Server"], ["database", "Database"], ["disk", "Disk"], ["cloud", "Cloud"], ["network", "Network"], ["wifi", "Wi-Fi"], ["globe", "Globe"], ["shield", "Shield"]]],
+  ["Home", [["house", "House"], ["lamp", "Lamp"], ["key", "Key"], ["car", "Car"]]],
+  ["Business", [["case", "Briefcase"], ["bag", "Bag"], ["cart", "Cart"], ["card", "Credit card"], ["coins", "Coins"], ["chart", "Chart"]]],
+  ["Media", [["palette", "Palette"], ["pen", "Pen"], ["camera", "Camera"], ["film", "Film"], ["music", "Music"], ["book", "Book"]]],
+  ["Games and leisure", [["game", "Game"], ["dice", "Dice"], ["trophy", "Trophy"], ["beer", "Beer"], ["coffee", "Coffee"]]],
+  ["Nature", [["leaf", "Leaf"], ["tree", "Tree"], ["sun", "Sun"], ["mountain", "Mountain"], ["paw", "Paw"]]],
+  ["Science", [["flask", "Flask"], ["atom", "Atom"], ["microscope", "Microscope"], ["brain", "Brain"]]],
+  ["Other", [["map", "Map"], ["plane", "Plane"], ["star", "Star"], ["spark", "Sparkle"], ["heart", "Heart"], ["bell", "Bell"]]],
 ];
 export const ICONS = ICON_THEMES.flatMap(([, icons]) => icons);
 const DEFAULT_ICON = "server";
@@ -58,7 +58,7 @@ export function readGroups(value) {
       return true;
     });
     return [{
-      id: g.id, name: (typeof g.name === "string" && g.name.trim()) || "Groupe",
+      id: g.id, name: (typeof g.name === "string" && g.name.trim()) || "Group",
       color: known(PALETTE, g.color) ? g.color : DEFAULT_COLOR, icon: known(ICONS, g.icon) ? g.icon : DEFAULT_ICON,
       folded: g.folded === true, spaces: mine,
     }];

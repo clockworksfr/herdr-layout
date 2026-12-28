@@ -10,13 +10,13 @@ import {
 export function formatShortcut(keys, mac) {
   const labels = mac
     ? { control: "⌃", alt: "⌥", shift: "⇧", platform: "⌘", function: "Fn" }
-    : { control: "Ctrl", alt: "Alt", shift: "Maj", platform: "Super", function: "Fn" };
+    : { control: "Ctrl", alt: "Alt", shift: "Shift", platform: "Super", function: "Fn" };
   const modifier = new Map([
     ["ctrl", "control"], ["alt", "alt"], ["shift", "shift"], ["fn", "function"],
     ["cmd", "platform"], ["super", "platform"], ["win", "platform"],
     ["secondary", mac ? "platform" : "control"],
   ]);
-  const keyLabels = new Map([...Object.entries(labels), ["escape", "Échap"], ["pageup", "Page Up"], ["pagedown", "Page Down"]]);
+  const keyLabels = new Map([...Object.entries(labels), ["escape", "Escape"], ["pageup", "Page Up"], ["pagedown", "Page Down"]]);
   const lowerAscii = text => text.replace(/[A-Z]/g, letter => letter.toLowerCase());
 
   return (keys ?? "").split(/\p{White_Space}+/u).filter(Boolean).map(stroke => {
@@ -102,15 +102,15 @@ export class SidebarMenu {
     }
     return [
       ...[...next].map(([name, space]) => ({
-        label: name ?? "Cet ordinateur", icon: name ? "server" : "monitor", checked: name === active,
+        label: name ?? "This computer", icon: name ? "server" : "monitor", checked: name === active,
         action: () => {
           close();
           if (space) run("space.select", { id: space.id });
           else run("space.new", { machine: name ?? "" });
         },
       })),
-      { label: "Ajouter une machine", icon: "plus", action: () => { close(); run("mod.open", { name: "machine-add" }); } },
-      { label: "Gérer les machines", icon: "settings", action: () => { close(); run("app.settings", { section: "machines" }); } },
+      { label: "Add machine", icon: "plus", action: () => { close(); run("mod.open", { name: "machine-add" }); } },
+      { label: "Manage machines", icon: "settings", action: () => { close(); run("app.settings", { section: "machines" }); } },
     ];
   }
 
@@ -128,13 +128,13 @@ export class SidebarMenu {
         props: { space: id, action } });
     } });
     return [
-      command("Renommer", "square-pen", "space.rename"),
-      ...(this.git ? [worktree("Nouveau worktree", "new"), worktree("Ouvrir un worktree", "open")] : []),
-      ...(this.git === "linked" ? [worktree("Supprimer le worktree", "remove")] : []),
-      ...this.part("group", "Groupe", "layers", () => this.groupItems(id)),
-      ...this.part("color", "Couleur", "circle-check"),
-      ...this.part("icon", "Icône", "square"),
-      { ...command("Fermer", "x", "space.close"), separated: true },
+      command("Rename", "square-pen", "space.rename"),
+      ...(this.git ? [worktree("New worktree", "new"), worktree("Open worktree", "open")] : []),
+      ...(this.git === "linked" ? [worktree("Remove worktree", "remove")] : []),
+      ...this.part("group", "Group", "layers", () => this.groupItems(id)),
+      ...this.part("color", "Color", "circle-check"),
+      ...this.part("icon", "Icon", "square"),
+      { ...command("Close", "x", "space.close"), separated: true },
     ];
   }
 
@@ -154,8 +154,8 @@ export class SidebarMenu {
     const put = group => () => { closeOverlay(props().overlay); changeGroups(all => putSpace(all, id, group)); };
     return [
       ...groups.map(g => ({ label: groupLabel(g), group: g, inner: true, checked: g === mine, action: put(g.id) })),
-      { label: "Nouveau groupe…", icon: "plus", inner: true, action: () => { closeOverlay(props().overlay); openGroupEditor({ space: id }); } },
-      ...(mine ? [{ label: "Retirer du groupe", icon: "minus", inner: true, action: put(null) }] : []),
+      { label: "New group…", icon: "plus", inner: true, action: () => { closeOverlay(props().overlay); openGroupEditor({ space: id }); } },
+      ...(mine ? [{ label: "Remove from group", icon: "minus", inner: true, action: put(null) }] : []),
     ];
   }
 
@@ -164,10 +164,10 @@ export class SidebarMenu {
     if (!group) return [];
     const item = (label, icon, action) => ({ label, icon, action: () => { closeOverlay(props().overlay); action(); } });
     return [
-      item("Modifier", "square-pen", () => openGroupEditor({ group: group.id })),
-      item(group.folded ? "Déplier" : "Replier", group.folded ? "chevron-down" : "chevron-right",
+      item("Edit", "square-pen", () => openGroupEditor({ group: group.id })),
+      item(group.folded ? "Expand" : "Fold", group.folded ? "chevron-down" : "chevron-right",
         () => changeGroups(all => foldGroup(all, group.id, !group.folded))),
-      { ...item("Dissoudre", "x", () => changeGroups(all => dissolve(all, group.id))), separated: true },
+      { ...item("Ungroup", "x", () => changeGroups(all => dissolve(all, group.id))), separated: true },
     ];
   }
 
@@ -187,14 +187,14 @@ export class SidebarMenu {
         setLook(id, { color: token });
         setSharedColor(id, token);
       }) })),
-      ...(group ? [{ id: "swatch-group", name: "Couleur du groupe", action: pick(() => setLook(id, { color: null })),
+      ...(group ? [{ id: "swatch-group", name: "The group’s color", action: pick(() => setLook(id, { color: null })),
         el: h_flex().size(18).items_center().justify_center().rounded(5).border_1().border_color(look?.color ? t.input : t.foreground)
           .child(div().size(10).rounded(3).bg(markFill(t, group.color))) }] : []),
     ];
     if (this.sub === "icon") return [
       ...ICONS.map(([name, label]) => ({ id: `icon-${name}`, name: label, el: groupIcon(name, 15).text_color(look?.icon === name ? markFill(t, color) : t.muted),
         checked: look?.icon === name, action: pick(() => setLook(id, { icon: name })) })),
-      { id: "icon-none", name: "Sans icône", el: icon("x", 13).text_color(t.dim), action: pick(() => setLook(id, { icon: null })) },
+      { id: "icon-none", name: "No icon", el: icon("x", 13).text_color(t.dim), action: pick(() => setLook(id, { icon: null })) },
     ];
     return [];
   }

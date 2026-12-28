@@ -125,7 +125,7 @@ export const openGroupMenu = group => openOverlay({ mod: "clockworks-side", kind
 export const openGroupEditor = ({ group, space }) =>
   openOverlay({ mod: "clockworks-side", kind: "dialog", modal: true, width: 520, props: { menu: "group-edit", group, space } });
 
-const MACHINE_STATES = { unreachable: "injoignable", asleep: "en veille", connecting: "connexion…", needs_login: "connexion requise" };
+const MACHINE_STATES = { unreachable: "unreachable", asleep: "asleep", connecting: "connecting…", needs_login: "needs login" };
 
 export async function coreMachines() {
   const result = await hc(["machine", "ls", "--json"]);
@@ -262,7 +262,7 @@ export class SpaceFacts {
           if (r.code !== 0) {
             let error;
             try { error = JSON.parse(r.stdout || r.stderr).error?.message; } catch {}
-            throw new Error(error || r.stderr || r.stdout || "Connexion impossible.");
+            throw new Error(error || r.stderr || r.stdout || "Couldn’t connect.");
           }
         };
         if (!state.removed) {
@@ -384,7 +384,7 @@ export class SpaceFacts {
   // and master/main go: nearly every space is on one. When the row is full, it
   // and the name both start from their text's width and give way in proportion.
   gitTail(g, name, t) {
-    const raw = g.branch ?? "détaché";
+    const raw = g.branch ?? "detached";
     const fullName = name.toLowerCase();
     const emoji = EMOJI.exec(name)?.[0];
     const label = emoji ? name.slice(emoji.length).trim().toLowerCase() : fullName;
@@ -434,36 +434,36 @@ export class SpaceFacts {
         cx.notify();
       })
       .when(machine?.keeps_running_after_logout === false, el => el.child(div().id(`machine-logout-${id}`)
-        .flex_none().text_color(t.blocked).tooltip("Les agents s’arrêtent quand tu te déconnectes. Clique pour corriger.")
+        .flex_none().text_color(t.blocked).tooltip("Agents stop when you disconnect. Click for the fix.")
         .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); }).child("⚠")))
       .child(svg(`mods/workspace-chrome/${name ? "server" : "monitor"}.svg`).size(13).flex_none())
-      .child(div().flex_1().min_w(0).truncate().child(name ?? "Cet ordinateur"))
-      .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child(MACHINE_STATES[machine?.state] ?? "en veille")))
+      .child(div().flex_1().min_w(0).truncate().child(name ?? "This computer"))
+      .when(!connected && !rebuilt && !login, el => el.child(div().flex_none().child(MACHINE_STATES[machine?.state] ?? "asleep")))
       .when(rebuilt, el => el.child(h_flex().flex_none().gap(4).items_center()
-        .child(div().max_w(120).truncate().child(repair?.error || "réinstallée"))
+        .child(div().max_w(120).truncate().child(repair?.error || "rebuilt"))
         .child(div().id(`machine-connect-${id}`).text_color(repair?.error ? t.blocked : t.foreground)
-          .tooltip(repair?.error || "Cette machine a été réinstallée ou remplacée. Clique pour te connecter à la nouvelle.")
+          .tooltip(repair?.error || "This machine was rebuilt or replaced. Click to connect to the new one.")
           .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
-          .child(repair?.busy ? "Connexion…" : "Connecter"))))
+          .child(repair?.busy ? "Connecting…" : "Connect"))))
       .when(connected, el => el.child(div().id(`machine-add-${id}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
-        .tooltip("Nouveau space sur cette machine").on_click((_e, cx) => { cx.stop_propagation(); add(); }).child("+")))
+        .tooltip("New space on this machine").on_click((_e, cx) => { cx.stop_propagation(); add(); }).child("+")))
       .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
       .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none());
     const rows = [head];
     if (rebuilt) return { rows, open: false };
     if (login) rows.push(v_flex().px(8).pb(6).gap(3).flex_none()
-      .child(div().text_size(11.5).text_color(t.blocked).child("Connexion requise, lance :"))
+      .child(div().text_size(11.5).text_color(t.blocked).child("Needs login. Run:"))
       .child(h_flex().gap(5).items_center()
         .child(div().flex_1().min_w(0).truncate().tooltip(login).text_size(11.5).text_color(t.muted).child(login))
         .child(div().id(`machine-login-copy-${id}`).flex_none().px(5).py(2).rounded(4)
           .text_size(11.5).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
           .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
-          .child(this.copiedLogin === login ? "Copié" : "Copier"))));
+          .child(this.copiedLogin === login ? "Copied" : "Copy"))));
     if (!folded && empty) rows.push(loading
-      ? h_flex().h(28).flex_none().px(8).items_center().text_size(12).text_color(t.dim).child("Chargement…")
+      ? h_flex().h(28).flex_none().px(8).items_center().text_size(12).text_color(t.dim).child("Loading…")
       : h_flex().id(`machine-new-${id}`).h(28).flex_none().px(8).gap(7).items_center().rounded(7).text_size(12).text_color(t.dim)
         .cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)).on_click(add)
-        .child(svg("mods/workspace-chrome/plus.svg").size(12)).child("Nouveau space ici"));
+        .child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space there"));
     return { rows, open: !folded };
   }
 

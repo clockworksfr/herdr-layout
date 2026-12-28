@@ -8,19 +8,19 @@ const GONE_GRACE = 15000; // a subagent left `records` and nothing says why: fin
 
 // The six states. `urgency` picks the one a folded space shows.
 export const STATES = {
-  ask: { label: "À valider", icon: "ask", urgency: 6 },
-  mute: { label: "Silencieux", icon: "mute", urgency: 5 },
-  done: { label: "Terminé", icon: "done", urgency: 4 },
-  run: { label: "En cours", icon: "run", urgency: 3 },
-  wait: { label: "Attend ses sous-agents", icon: "wait", urgency: 2 },
-  idle: { label: "En pause", icon: "idle", urgency: 1 },
+  ask: { label: "Needs you", icon: "ask", urgency: 6 },
+  mute: { label: "Quiet", icon: "mute", urgency: 5 },
+  done: { label: "Done", icon: "done", urgency: 4 },
+  run: { label: "Working", icon: "run", urgency: 3 },
+  wait: { label: "Waiting on subagents", icon: "wait", urgency: 2 },
+  idle: { label: "Idle", icon: "idle", urgency: 1 },
 };
 export const FILTERS = [
-  { id: "ask", label: "À valider", states: ["ask"] },
+  { id: "ask", label: "Needs you", states: ["ask"] },
   // Not "wait": it always has a subagent under it, listed and counted for itself (see agentState).
-  { id: "run", label: "En cours", states: ["run"] },
-  { id: "mute", label: "Silencieux", states: ["mute"] },
-  { id: "done", label: "Terminés", states: ["done"] },
+  { id: "run", label: "Working", states: ["run"] },
+  { id: "mute", label: "Quiet", states: ["mute"] },
+  { id: "done", label: "Done", states: ["done"] },
 ];
 
 export const mostUrgent = states => states.reduce(
@@ -28,10 +28,10 @@ export const mostUrgent = states => states.reduce(
 
 export function duration(ms) {
   const minutes = Math.floor(ms / MINUTE);
-  if (!(minutes >= 1)) return "<1 min";
-  if (minutes < 60) return `${minutes} min`;
+  if (!(minutes >= 1)) return "<1m";
+  if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} j`;
+  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
 // ---------------------------------------------------------------- records
@@ -62,22 +62,22 @@ const short = (text, max = 60) => {
 // What a tool call is doing, for people. Never the raw command: it may hold a secret.
 export function describeTool(name, input = {}) {
   switch (name) {
-    case "Bash": case "PowerShell": return short(input.description) || "Lance une commande";
-    case "Read": return `Lit ${file(input.file_path) || "un fichier"}`;
-    case "Edit": case "MultiEdit": return `Modifie ${file(input.file_path) || "un fichier"}`;
-    case "NotebookEdit": return `Modifie ${file(input.notebook_path) || "un notebook"}`;
-    case "Write": return `Écrit ${file(input.file_path) || "un fichier"}`;
-    case "Grep": case "Glob": return input.pattern ? `Cherche « ${short(input.pattern, 40)} »` : "Cherche dans les fichiers";
-    case "WebSearch": return "Cherche sur le web";
+    case "Bash": case "PowerShell": return short(input.description) || "Running a command";
+    case "Read": return `Reading ${file(input.file_path) || "a file"}`;
+    case "Edit": case "MultiEdit": return `Editing ${file(input.file_path) || "a file"}`;
+    case "NotebookEdit": return `Editing ${file(input.notebook_path) || "a notebook"}`;
+    case "Write": return `Writing ${file(input.file_path) || "a file"}`;
+    case "Grep": case "Glob": return input.pattern ? `Searching for “${short(input.pattern, 40)}”` : "Searching files";
+    case "WebSearch": return "Searching the web";
     case "WebFetch": {
       const host = /^https?:\/\/([^/?#:]+)/.exec(input.url ?? "")?.[1];
-      return host ? `Consulte ${host}` : "Consulte une page web";
+      return host ? `Fetching ${host}` : "Fetching a web page";
     }
-    case "Agent": case "Task": return "Lance un sous-agent";
-    case "Skill": return input.skill ? `Utilise ${short(input.skill, 40)}` : "Utilise un skill";
+    case "Agent": case "Task": return "Starting a subagent";
+    case "Skill": return input.skill ? `Using ${short(input.skill, 40)}` : "Using a skill";
   }
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name ?? "");
-  if (mcp) return `${mcp[1].replace(/_/g, " ")} : ${mcp[2].replace(/_/g, " ")}`;
+  if (mcp) return `${mcp[1].replace(/_/g, " ")}: ${mcp[2].replace(/_/g, " ")}`;
   return name || "";
 }
 
@@ -157,7 +157,7 @@ export function trackSubagents(memory, terminals, metas, now) {
       const key = subKey(t.address, r.id), old = memory[key], meta = metas[key];
       next[key] = {
         address: t.address, id: r.id,
-        title: r.title || meta?.title || old?.title || "Sous-agent",
+        title: r.title || meta?.title || old?.title || "Subagent",
         parent: meta?.parent ?? old?.parent ?? null,
         state: r.state,
         startedAt: meta?.startedAt ?? old?.startedAt ?? now,
@@ -212,10 +212,10 @@ const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
 // The second line of a row, or "".
 export function activityOf({ state, log, msg, helpers, tasks }) {
-  if (state === "wait") return plural(helpers, "sous-agent en cours", "sous-agents en cours");
-  if (state === "mute") return log?.activity ? `Dernière action : ${log.activity}` : "";
+  if (state === "wait") return plural(helpers, "subagent working", "subagents working");
+  if (state === "mute") return log?.activity ? `Last: ${log.activity}` : "";
   if (state !== "run") return "";
-  if (log?.phase === "ended" && tasks?.length) return `En arrière-plan : ${short(tasks[0].title) || "une commande"}`;
+  if (log?.phase === "ended" && tasks?.length) return `In the background: ${short(tasks[0].title) || "a command"}`;
   return short(msg, 90) || log?.activity || "";
 }
 
@@ -375,7 +375,7 @@ export function filterTree(tree, id) {
   return tree.map(r => ({ ...r, agents: keep(r.agents) })).filter(r => r.agents.length);
 }
 
-// "Pour toi": who waits for an answer (the longest first), then agents finished and unread (the
+// "For you": who waits for an answer (the longest first), then agents finished and unread (the
 // latest first). A finished subagent reports to its parent, so it isn't here.
 export function forYou(tree) {
   const all = tree.flatMap(r => r.all.map(n => ({ ...n, spaceName: r.space.name })));
@@ -389,7 +389,7 @@ export function forYou(tree) {
 
 const QUOTA_OLD = 30 * MINUTE;
 
-// quota.json, as the statusline patch writes it, -> what the footer shows.
+// quota.json, as quota.sh writes it, -> what the footer shows.
 // Each window: { percent: null when unknown, left: ms or null, expired }.
 export function readQuota(text, now) {
   let data = null;
@@ -412,8 +412,8 @@ export function readQuota(text, now) {
 
 export function timeLeft(ms) {
   const minutes = Math.max(0, Math.floor(ms / MINUTE));
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours} h ${String(minutes % 60).padStart(2, "0")}` : `${Math.floor(hours / 24)} j ${hours % 24} h`;
+  return hours < 24 ? `${hours}h ${minutes % 60}m` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
 }
 export const quotaLevel = percent => percent === null ? "none" : percent >= 90 ? "high" : percent >= 75 ? "warn" : "ok";

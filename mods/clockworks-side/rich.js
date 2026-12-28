@@ -213,7 +213,7 @@ export function familyOf(name) {
   return String(name ?? "").startsWith("mcp__") ? { family: "web", icon: "server" } : { family: "other", icon: "square" };
 }
 
-// A word that can only be a path: "et/ou" or "12/2026" isn't one.
+// A word that can only be a path: "and/or" or "12/2026" isn't one.
 export function isPath(word) {
   if (word.length > 400 || !word.includes("/") || word.includes("//") || !/^[\p{L}\p{N}_./@+~:…-]+$/u.test(word)) return false;
   if (/^(?:~|\.{1,2}|…)?\//.test(word)) return word.length > 2;

@@ -221,10 +221,10 @@ export class JournalPanel {
   // [{ id, kind, ... }] in order, so the scroll can name the one after the last.
   blocks(data) {
     return [
-      ...(data.prompt || data.fork ? [{ kind: "prompt", text: data.prompt || "Il a repris la conversation de son parent, sans consigne séparée dans ce journal." }] : []),
-      ...(data.cut ? [{ kind: "note", text: "Journal long : seule la fin est affichée." }] : []),
+      ...(data.prompt || data.fork ? [{ kind: "prompt", text: data.prompt || "It went on from its parent’s conversation: this journal has no instructions of its own." }] : []),
+      ...(data.cut ? [{ kind: "note", text: "Long journal: only the end is shown." }] : []),
       ...data.entries,
-      ...(data.entries.length ? [] : [{ kind: "note", text: "Rien d’écrit pour l’instant." }]),
+      ...(data.entries.length ? [] : [{ kind: "note", text: "Nothing written yet." }]),
     ];
   }
 
@@ -232,9 +232,9 @@ export class JournalPanel {
     const box = v_flex().id(`entry-${i}`).flex_none().min_w(0).gap(2);
     const label = (value, color) => div().text_size(12).line_height("20px").text_color(color).child(value);
     switch (b.kind) {
-      case "prompt": return box.pl(12).border_l(2).border_color(t.input).child(label("Consigne", t.muted)).child(this.markdown(t, b.view, t.muted));
-      case "user": return box.px(12).py(8).rounded(8).bg(t.hover).child(label("Message reçu", t.muted)).child(this.markdown(t, b.view, t.foreground));
-      case "result": return box.px(12).py(10).rounded(8).bg(`${t.ansi10}14`).child(label("Résultat", t.ansi10)).child(this.markdown(t, b.view, t.foreground));
+      case "prompt": return box.pl(12).border_l(2).border_color(t.input).child(label("Instructions", t.muted)).child(this.markdown(t, b.view, t.muted));
+      case "user": return box.px(12).py(8).rounded(8).bg(t.hover).child(label("Message received", t.muted)).child(this.markdown(t, b.view, t.foreground));
+      case "result": return box.px(12).py(10).rounded(8).bg(`${t.ansi10}14`).child(label("Result", t.ansi10)).child(this.markdown(t, b.view, t.foreground));
       case "note": return box.child(label(b.text, t.muted));
       case "tool": return this.tool(t, box, b, running);
       default: return box.child(this.markdown(t, b.view, t.foreground));
@@ -249,7 +249,7 @@ export class JournalPanel {
       .child(h_flex().min_w(0).gap(8).items_start()
         .child(h_flex().flex_none().h(19).items_center().child((b.icon === "globe" ? groupIcon : icon)(b.icon, 13).text_color(color)))
         .child(div().flex_none().max_w(220).truncate().font_semibold().text_color(color).child(b.name))
-        .when(b.failed, el => el.child(div().flex_none().text_color(t.blocked).child("échec")))
+        .when(b.failed, el => el.child(div().flex_none().text_color(t.blocked).child("failed")))
         .when(b.pending && running, el => el.child(h_flex().flex_none().h(19).items_center().child(stateIcon(t, "run", 11))))
         .when(Boolean(b.target), el => el.child(div().flex_1().min_w(0).text_color(t.foreground).child(this.prose(t, b.about, 7)))))
       .when(Boolean(b.run), el => el.child(under().child(this.prose(t, b.run, 7))))
@@ -265,19 +265,19 @@ export class JournalPanel {
     const sub = this.sub(), { data } = this, state = this.state(), now = Date.now();
     const read = shared(READ)?.[subKey(sub.address, sub.id)] && state === "done";
     const age = state === "mute" ? ` · ${duration(now - data.log.at)}` : "";
-    const status = !data ? "" : data.missing ? "" : state ? `${STATES[state].label}${read ? ", lu" : ""}${age}` : "Interrompu";
+    const status = !data ? "" : data.missing ? "" : state ? `${STATES[state].label}${read ? ", read" : ""}${age}` : "Interrupted";
     const shown = state ?? "idle";
     const head = h_flex().flex_none().h(38).pl(14).pr(8).gap(9).items_center().border_b(1).border_color(t.border).text_size(13)
       .child(stateIcon(t, shown, 14, read ? t.muted : undefined))
-      .child(text().flex_initial().font_semibold().text_color(t.foreground).tooltip(sub.title || "").child(sub.title || "Sous-agent"))
+      .child(text().flex_initial().font_semibold().text_color(t.foreground).tooltip(sub.title || "").child(sub.title || "Subagent"))
       .child(div().flex_none().text_size(11.5).text_color(read ? t.muted : stateColor(t, shown)).child(status))
-      .child(text().flex_1().text_size(12).text_color(t.muted).child("Sous-agent, lecture seule"))
-      .child(iconButton(t, "journal-close", "x", "Fermer le journal", () => this.close()));
+      .child(text().flex_1().text_size(12).text_color(t.muted).child("Subagent, read-only"))
+      .child(iconButton(t, "journal-close", "x", "Close journal", () => this.close()));
     const message = (title, body) => v_flex().flex_1().items_center().justify_center().gap(6).px(24).text_size(13)
       .child(div().text_color(t.foreground).child(title)).when(Boolean(body), el => el.child(div().text_color(t.muted).child(body)));
     const root = v_flex().id("journal").size_full().min_h(0).bg(t.background).child(head);
-    if (!data) return root.child(message("Lecture du journal…"));
-    if (data.missing) return root.child(message("Journal introuvable", "Claude Code l’a peut-être supprimé. Tu peux fermer ce panneau."));
+    if (!data) return root.child(message("Reading the journal…"));
+    if (data.missing) return root.child(message("Journal not found", "Claude Code may have deleted it. You can close this pane."));
     return root.child(v_flex().id("journal-body").flex_1().min_h(0).px(20).py(14).gap(12)
       .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
       .children(this.view.map((b, i) => this.block(t, b, i, state && state !== "done")))
