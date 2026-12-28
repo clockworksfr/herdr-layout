@@ -228,6 +228,32 @@
           "label": "Folded"
         }
       ]
+    },
+    "terminals": {
+      "kind": "choice",
+      "label": "Terminals in the tree",
+      "description": "List terminals without an agent under their space. Running only: those where something other than the shell runs.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "running",
+          "label": "Running only"
+        },
+        {
+          "value": "all",
+          "label": "All"
+        }
+      ]
+    },
+    "update_notice": {
+      "kind": "switch",
+      "label": "Update notice",
+      "description": "Asks GitHub once a day whether cw-herdr has a new version. Off: no request at all.",
+      "default": true
     }
   },
   "preview": "layouts/cw-herdr.svg",

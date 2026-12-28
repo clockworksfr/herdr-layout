@@ -53,6 +53,10 @@ cp "$root/layouts/cw-herdr.svg" "$app/layouts/cw-herdr.svg"
 sed "s|\"~/.claude/quota.json\"|\"$quota\"|" "$root/layouts/cw-herdr.json" > "$app/layouts/.cw-herdr.json.new"
 mv "$app/layouts/.cw-herdr.json.new" "$app/layouts/cw-herdr.json"
 
+# Where "Update now" finds this clone again. Stays on this computer; a plain copy leaves none.
+rm -f "$app/clockworks-source"
+[ ! -e "$root/.git" ] || printf '%s\n' "$root" > "$app/clockworks-source"
+
 echo "Installed in $app."
 echo "Show it:  herdr-app do layout.switch --name cw-herdr"
 echo

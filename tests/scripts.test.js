@@ -77,6 +77,8 @@ test("install, update, uninstall, from a path with a space", t => {
   const first = install({ QUOTA: "~/.claude-other/quota.json" });
   assert.equal(first.status, 0, first.stderr);
   assert.match(readFileSync(at("layouts/cw-herdr.json"), "utf8"), /~\/\.claude-other\/quota\.json/);
+  assert.ok(!existsSync(at("clockworks-source")), "not a clone: nothing to remember");
+  mkdirSync(join(clone, ".git"));
   assert.ok(existsSync(at("mods/clockworks-side/main.js")) && !existsSync(at("clockworks-backups")));
   write(at("mods/clockworks-side/old.js"), "");
   const again = install();
@@ -86,10 +88,73 @@ test("install, update, uninstall, from a path with a space", t => {
   assert.equal(install().status, 0);
   assert.equal(readdirSync(at("clockworks-backups")).length, 2, "one copy per update");
   assert.equal(readFileSync(at("shared.json"), "utf8"), shared);
+  assert.equal(readFileSync(at("clockworks-source"), "utf8"), `${clone}\n`);
   const remove = () => sh(join(clone, "uninstall.sh"), [app]);
   writeFileSync(at("shared.json"), '{ "layout": "cw-herdr" }');
   assert.equal(remove().status, 1);
   writeFileSync(at("shared.json"), shared);
   assert.equal(remove().status, 0);
+  assert.ok(!existsSync(at("clockworks-source")));
   assert.deepEqual([readdirSync(at("layouts")), readdirSync(at("mods")).sort()], [[], ["changes", "files", "sheet-pane", "sheet-tabs", "workspace-chrome"]]);
+});
+
+// GitHub played by a local bare repository: `git config url.<local>.insteadOf` would show through
+// `remote get-url`, so a stand-in `git` answers that one question and sends `pull` to the local one.
+const REAL_GIT = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
+test("update.sh: a clean clone, and everything that makes it stop", { skip: !REAL_GIT }, t => {
+  const dir = temp(t), bare = join(dir, "github.git"), dev = join(dir, "dev"), clone = join(dir, "my clone"), app = join(dir, "herdr app"), bin = join(dir, "bin");
+  const env = { HOME: dir, PATH: `${bin}:${process.env.PATH}`, GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "a", GIT_AUTHOR_EMAIL: "a@x", GIT_COMMITTER_NAME: "a", GIT_COMMITTER_EMAIL: "a@x", GIT_ALLOW_PROTOCOL: "file" };
+  const git = (where, ...args) => { const r = spawnSync(REAL_GIT, ["-C", where, ...args], { encoding: "utf8", env: { ...process.env, ...env } }); assert.equal(r.status, 0, `${args.join(" ")}: ${r.stderr}`); return r.stdout.trim(); };
+  const script = `${root}/mods/clockworks-side/update.sh`;
+  let origin = "https://github.com/clockworksfr/herdr-layout.git";
+  const as = url => { origin = url; writeFileSync(join(bin, "origin"), url); };
+  write(join(bin, "git"), `#!/bin/sh\ncase " $* " in *" remote get-url origin "*) cat "${bin}/origin"; exit ;; *" pull "*) printf '%s\\n' "$*" >> "${bin}/pulls" ;; esac\nexec ${REAL_GIT} "$@"\n`);
+  write(join(bin, "ssh"), `#!/bin/sh\n[ "$1" = -G ] || exit 1\ncase $2 in github-work) echo "hostname github.com" ;; *) echo "hostname $2" ;; esac\n`);
+  for (const f of ["git", "ssh"]) chmodSync(join(bin, f), 0o755);
+  as(origin);
+  cpSync(root, dev, { recursive: true, filter: p => !/[\\/](\.git|node_modules|design|\.codegraph)$/.test(p) });
+  git(dir, "init", "-q", "--bare", "-b", "main", bare); git(dev, "init", "-q", "-b", "main"); git(dev, "add", "-A"); git(dev, "commit", "-qm", "1");
+  git(dev, "push", "-q", bare, "main"); git(dir, "clone", "-q", bare, clone);
+  for (const mod of ["sheet-tabs", "sheet-pane", "files", "changes", "workspace-chrome"]) mkdirSync(join(app, "mods", mod), { recursive: true });
+  mkdirSync(join(app, "layouts"));
+  const check = (where = clone) => sh(script, ["--check", where], { env }).status;
+  const update = () => { const r = sh(script, [clone, app], { env }); return [r.status, r.stdout + r.stderr]; };
+  const installed = () => { try { return readFileSync(join(app, "mods/clockworks-side/VERSION"), "utf8").trim(); } catch { return null; } };
+  const release = v => { writeFileSync(join(dev, "mods/clockworks-side/VERSION"), `${v}\n`); git(dev, "commit", "-qam", v); git(dev, "push", "-q", bare, "main"); };
+
+  assert.equal(sh(join(clone, "install.sh"), [app], { env: { ...env, QUOTA: "~/.claude-other/quota.json" } }).status, 0);
+  release("1.1.0");
+  assert.equal(check(), 0);
+  // From the installed copy, which the update replaces while it runs.
+  const running = sh(join(app, "mods/clockworks-side/update.sh"), [clone, app], { env });
+  assert.equal(running.status, 0, running.stdout + running.stderr);
+  assert.match(running.stdout, /cw-herdr 1\.1\.0 is installed\.\s*$/);
+  assert.equal(installed(), "1.1.0");
+  assert.match(readFileSync(join(app, "layouts/cw-herdr.json"), "utf8"), /claude-other\/quota\.json/);
+  assert.match(readFileSync(join(bin, "pulls"), "utf8"), /^-C .*my clone pull --ff-only origin main\n$/);
+  assert.equal(readFileSync(join(app, "clockworks-source"), "utf8").trim(), clone);
+
+  release("1.2.0");
+  const refused = (code, message) => {
+    const head = git(clone, "rev-parse", "HEAD"), status = git(clone, "status", "--porcelain");
+    assert.equal(check(), code);
+    const [got, out] = update();
+    assert.equal(got, code, out); assert.match(out, message); assert.match(out, /Nothing was changed/);
+    assert.deepEqual([git(clone, "rev-parse", "HEAD"), git(clone, "status", "--porcelain"), installed()], [head, status, "1.1.0"]);
+  };
+  writeFileSync(join(clone, "README.md"), "mine"); refused(12, /local changes[^]*README\.md/); git(clone, "checkout", "-q", "README.md");
+  writeFileSync(join(clone, "notes.txt"), "mine"); refused(12, /notes\.txt/); rmSync(join(clone, "notes.txt"));
+  git(clone, "switch", "-qc", "try"); refused(11, /on "try", not on main/); git(clone, "switch", "-q", "main");
+  for (const url of ["https://github.com/someone/herdr-layout.git", "https://evil.example/clockworksfr/herdr-layout.git", "https://github.com.evil.example/clockworksfr/herdr-layout", "git@evil.example:clockworksfr/herdr-layout.git", "git@-oProxyCommand=x:clockworksfr/herdr-layout", "git@github.com:other/clockworksfr/herdr-layout.git", "file:///clockworksfr/herdr-layout", "http://github.com/clockworksfr/herdr-layout.git", "/x/clockworksfr/herdr-layout", ""]) { as(url); assert.equal(check(), 10, url); }
+  refused(10, /Not a clone of github\.com\/clockworksfr\/herdr-layout/);
+  for (const url of ["https://github.com/clockworksfr/herdr-layout", "git@github.com:clockworksfr/herdr-layout.git", "ssh://git@github.com/clockworksfr/herdr-layout.git", "ssh://git@ssh.github.com:443/clockworksfr/herdr-layout.git", "git@github-work:clockworksfr/herdr-layout.git"]) { as(url); assert.equal(check(), 0, url); }
+  assert.deepEqual([check(join(dir, "absent")), check(dir), check(join(clone, "mods")), check("")], [10, 10, 10, 10]);
+
+  // Commits of one's own, and others upstream.
+  git(clone, "commit", "-q", "--allow-empty", "-m", "mine");
+  const head = git(clone, "rev-parse", "HEAD"), [code, out] = update();
+  assert.equal(code, 1); assert.match(out, /Nothing was installed/);
+  assert.deepEqual([git(clone, "rev-parse", "HEAD"), git(clone, "status", "--porcelain"), installed()], [head, "", "1.1.0"]);
+  const text = readFileSync(script, "utf8").replace(/^\s*#.*$/gm, "");
+  assert.doesNotMatch(text, /\b(reset|stash|checkout|switch|clean|eval|rm)\b/);
 });

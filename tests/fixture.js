@@ -22,7 +22,7 @@ const agent = (address, space, title, status, since, extra = {}) => ({
   app: "claude-code", program: claude, title, pane_name: null, seq: 1, pinned: false, focused: false, ...extra,
 });
 const A = list.length ? [
-  agent("t1", "notebook", "✳ Site redesign", "working", min(4), { focused: name !== "resting" }),
+  agent("t1", "notebook", "✳ Site redesign", "working", min(4), { focused: !["resting", "terminals-open"].includes(name) }),
   agent("t2", "notebook", "✳ Backup alert", "idle", day(5), { pinned: name === "pinned" }),
   agent("t3", "storefront", "✳ Contact form", name === "calm" ? "idle" : "blocked", name === "calm" ? day(1) : min(2)),
   agent("t4", "board", "✳ Statement import", "working", min(12)),
@@ -36,7 +36,7 @@ const A = list.length ? [
   ...(name.endsWith("machines") ? [agent("vps/t1", "vps/web", "✳ Deployment", "working", min(3))] : []),
 ] : [];
 // Everything at rest but the first space, with long titles: what the list looks like most of the time.
-const quiet = /^(quiet|drag)/.test(name);
+const quiet = /^(quiet|drag|terminals|update)/.test(name);
 if (quiet) A.forEach((a, i) => {
   if (a.space === "notebook") return;
   Object.assign(a, { status: "idle", since: a.since ?? day(9) }, i % 2 ? { title: `${a.title} and everything left to check before it goes live` } : {});
@@ -53,6 +53,39 @@ if (A.length && name !== "norecords") {
   if (!quiet) term("t4").records = { a4444444444444444: rec("working", "Test the sandbox API") };
   if (!quiet) T.push({ address: "th", state: "live", parent: "t6", status: "working", report: { app: "codex", state: "working", msg: "Building the project" }, program: { ...claude, name: "Codex" }, name: "hc run helper", status_ms: min(2), labels: {} });
 }
+// Terminals without an agent. `argv` null: Herdr gave no command, only the program.
+const shell = { key: "shell", name: "zsh", icon: null, tint: true, shell: true, agent: false };
+const extra = [];
+const plain = (address, space, argv, { program, folder = "", pane = true, label = null, ...rest } = {}) => {
+  const cwd = `${P}/${space}${folder}`, p = program ?? (argv?.length === 1 && argv[0] === "/bin/zsh" ? shell : { key: "program", name: argv?.[0].split("/").pop() ?? "node", shell: false, agent: false });
+  T.push({ address, state: "live", parent: null, status: null, report: null, program: p, labels: { "herdr.space": space.split("/").pop() }, name: null, created_ms: min(90),
+    foreground: argv ? { pid: 2, argv, cwd, name: p.name } : undefined, ...rest });
+  if (pane) extra.push({ pane: `p-${address}`, terminal: address, tab: `tab-${space}`, title: `${argv?.join(" ") ?? "x@host:~"}`, name: label, program: p, cwd, focused: address === "s3" && name === "terminals-open", status: null });
+};
+const zsh = ["/bin/zsh"], SECRET = "hunter2";
+if (name.includes("terminals")) {
+  plain("s1", "notebook", ["npm run dev"]);
+  plain("s2", "notebook", zsh); plain("s3", "notebook", zsh, { folder: "/drafts" }); plain("s4", "notebook", zsh);
+  plain("s5", "storefront", ["docker", "compose", "--profile", "dev", "logs", "-f", "web"]);
+  plain("s6", "storefront", ["node", `${P}/storefront/node_modules/.bin/vite`, "--port", "5173"], { folder: "/apps/shop" });
+  plain("s7", "storefront", zsh);
+  // Made without a folder: Herdr leaves it empty.
+  for (const s of list) if (["cards", "veggies"].includes(s.id)) s.folder = "";
+  plain("sj", "cards", zsh); plain("sk", "veggies", zsh, { folder: "/seeds" });
+  plain("s8", "board", ["env", `DB_PASSWORD=${SECRET}`, "make", `TOKEN=${SECRET}`, "import"]);
+  plain("s9", "board", ["mysql", "-u", "root", `-p${SECRET}`, SECRET]);
+  plain("sa", "board", ["curl", "-H", `Authorization: Bearer ${SECRET}`, `https://me:${SECRET}@example.com`], { label: "Rates feed" });
+  plain("sb", "recipes", zsh, { label: "Scratch" }); plain("sc", "recipes", zsh);
+  plain("sd", "sandbox", ["python3", "train.py", "--key", SECRET], { pane: false });
+  plain("se", "scripts", null);
+  plain("sf", "sandbox", ["claude"], { program: claude }); // an agent starting: no status yet
+  plain("sg", "notebook", ["cargo", "build"], { pane: false, parent: "t1" }); // a helper: under its agent, not here
+  plain("sh", "storage", zsh, { state: "exited" });
+  plain("si", "storage", zsh, { labels: {}, pane: false }); // another app's
+  if (name.endsWith("machines")) { plain("vps/s1", "vps/web", ["journalctl", "-f"]); plain("vps/s2", "vps/web", zsh, { pane: false }); }
+}
+export const unfolded = name === "terminals-open" ? { notebook: true } : null;
+export const secret = SECRET;
 term("t3").report = { app: "claude-code", state: "blocked", msg: "wants to run “docker ps”" };
 
 export const logs = {
@@ -78,6 +111,7 @@ const menu = { "menu-space": { menu: "space", space: "notebook" }, "menu-machine
   "groups-menu": { menu: "space", space: "storefront" }, "groups-menu-group": { menu: "space", space: "storefront" },
   "groups-menu-color": { menu: "space", space: "storefront" }, "groups-menu-icon": { menu: "space", space: "storefront" },
   "groups-menu-head": { menu: "group", group: "projects" }, "groups-edit": { menu: "group-edit", group: "projects" },
+  "update-window-clone": { menu: "update" }, "update-window-manual": { menu: "update" }, "update-window-changes": { menu: "update" }, "update-window-none": { menu: "update" },
   "groups-new": { menu: "group-edit", space: "notebook" }, "groups-gone": { menu: "group-edit", group: "nope" } }[name];
 export const menuPart = /^groups-menu-(group|color|icon)$/.exec(name)?.[1] ?? null;
 // A drag under way, as drag.js keeps it.
@@ -86,20 +120,22 @@ export const dragging = {
   "drag-space": held("space", "board", { kind: "beside", id: "storefront", after: false }, 372),
   "drag-folded": held("space", "notebook", { kind: "into", id: "homelab", after: false }, 382),
   "drag-into": held("space", "notebook", { kind: "into", id: "garden", after: false }, 630),
+  "drag-terminals": held("space", "storefront", { kind: "beside", id: "board", after: true }, 520),
   "drag-out": held("space", "recipes", { kind: "out", after: false }, 770),
   "drag-group": held("group", "projects", { kind: "order", id: "homelab", after: false }, 700),
 }[name] ?? null;
-export const filter = { "filter-ask": "ask", "filter-run": "run", "filter-groups": "ask" }[name] ?? null;
+export const filter = { "filter-ask": "ask", "filter-run": "run", "filter-groups": "ask", "filter-terminals": "ask" }[name] ?? null;
 export const props = () => ({ part, overlay: "o1", ...(part === "journal" && { tab: "tab-notebook" }), ...menu });
 export const layout = () => ({ id: "root", children: [{ id: "sidebar", size: { px: width } }] });
 export const layoutOptions = () => ({
-  activity_line: name !== "plain", helpers: name === "folded" ? "folded" : "show", space_marks: name.endsWith("letters") ? "letter" : "color", sidebar_button: "rail",
+  activity_line: name !== "plain", helpers: name === "folded" ? "folded" : "show", space_marks: name.endsWith("letters") ? "letter" : "color", sidebar_button: "rail", update_notice: name !== "update-off",
+  terminals: name === "terminals-running" ? "running" : name === "terminals-off" || !name.includes("terminals") ? "off" : "all",
 });
 export const spaces = () => list;
 export const agents = () => A;
 export const terminals = () => T;
 const panel = name.startsWith("journal") ? [{ pane: "p-journal", terminal: null, mod: "clockworks-side", tab: "tab-notebook", title: "clockworks-side", name: null, focused: false, zoomed: false }] : [];
-export const panes = () => [...panel, ...A.map(a => ({ pane: a.pane, terminal: a.address, tab: a.tab, title: a.title, program: claude, cwd: `${P}/${a.space}`, focused: a.focused, status: a.status }))];
+export const panes = () => [...panel, ...A.map(a => ({ pane: a.pane, terminal: a.address, tab: a.tab, title: a.title, program: claude, cwd: `${P}/${a.space}`, focused: a.focused, status: a.status })), ...extra];
 export const focused = () => null;
 export const machines = () => [{ name: null, layout: "ready" }, ...(name.endsWith("machines") ? [{ name: "vps", layout: "ready" }] : [])];
 export const screen = { visible: true, active: true };
@@ -109,9 +145,9 @@ export const keys = () => [{ section: "global", keys: "ctrl-shift-p", action: "a
 export const settings = () => ({ zoom: 1 });
 // A finished subagent, or one still running, as journal.sh prints it.
 const said = (n, type, content, stop_reason) => JSON.stringify({ type, uuid: `u${n}`, timestamp: new Date(min(5) + n * 1000).toISOString(), message: { content, stop_reason } });
-const asked = said(0, "user", "Check that every backup of the night is complete.\n\n**Delete nothing.**");
+const brief = said(0, "user", "Check that every backup of the night is complete.\n\n**Delete nothing.**");
 const steps = [
-  asked,
+  brief,
   said(1, "assistant", [{ type: "text", text: "I’ll look at the list of backups first." }], "tool_use"),
   said(2, "assistant", [{ type: "tool_use", id: "c1", name: "Bash", input: { command: "ls -l /srv/backups", description: "List the backups" } }], "tool_use"),
   said(3, "user", [{ type: "tool_result", tool_use_id: "c1", content: "monday.tar\ntuesday.tar\nwednesday.tar\nthursday.tar\nfriday.tar" }]),
@@ -169,11 +205,11 @@ const richJournal = stamp => `@@ journal ${stamp} 0\n@@ meta\n${JSON.stringify({
 const richAsk = said(0, "user", "# Make the client reliable\n\nIn `src/api/client.js`:\n- read the timeout from the **settings**\n- retry once after a failure\n\nDon’t change the public API.");
 export const journal = (done, stamp = done ? "2:2" : "1:1") => name === "journal-missing" ? "@@ missing\n"
   : name === "journal-rich" ? richJournal(stamp)
-  : `@@ journal ${stamp} ${name === "journal-cut" ? 1 : 0}\n@@ meta\n${JSON.stringify({ description: "x", finished: done })}\n@@ head\n${asked}\n@@ tail\n${[...steps, ...(done ? over : [])].join("\n")}\n`;
+  : `@@ journal ${stamp} ${name === "journal-cut" ? 1 : 0}\n@@ meta\n${JSON.stringify({ description: "x", finished: done })}\n@@ head\n${brief}\n@@ tail\n${[...steps, ...(done ? over : [])].join("\n")}\n`;
 const shownSub = name === "journal-run" ? "a1111111111111111" : "a5555555555555555";
 const store = new Map([["layout", "cw-herdr"]]);
 // Four groups; a space nobody knows any more in one of them.
-if (/groups|quiet|drag/.test(name)) {
+if (/groups|quiet|drag|terminals|update/.test(name)) {
   const folded = name === "groups-folded" || name === "drag-folded" || name === "filter-groups";
   const group = (id, title, color, icon, spaces) => ({ id, name: title, color, icon, folded, spaces });
   store.set("clockworks.groups", name === "groups-broken" ? { groups: [null, 3, { id: 4 }, { id: "ok", name: 5, color: "pink", spaces: "x" }] } : { version: 1, groups: [
@@ -200,12 +236,23 @@ export const openOverlay = spec => { calls.push(["overlay", spec]); return "o1";
 export const closeOverlay = () => null;
 const machineList = { machines: name.endsWith("machines") && !name.startsWith("menu") ? [{ name: "vps", state: "connected", target: "vps" }, { name: "pi", state: "needs_login", target: "pi" }, { name: "old", state: "unreachable", why: 'a different core answers there ("x")', target: "old" }] : [] };
 export const fixtureMachines = machineList.machines;
-export const hc = async () => ({ code: 0, stdout: JSON.stringify(machineList), stderr: "" });
-export const exec = async () => ({ code: 1, stdout: "", stderr: "not a git repository" });
+export const asked = [];
+export const hc = async args => {
+  if (args?.[0] !== "get") return { code: 0, stdout: JSON.stringify(machineList), stderr: "" };
+  asked.push(args[1]);
+  return { code: 0, stdout: JSON.stringify({ foreground: { pid: 9, argv: ["node", "server.js", "--key", SECRET] } }), stderr: "" };
+};
+// A new version seen, and how this one was installed.
+if (name.startsWith("update")) store.set("clockworks.update", { version: name === "update-window-none" ? "1.0.0" : "1.1.0", at: NOW, fails: 0, skipped: name === "update-skipped" ? "1.1.0" : null });
+export const installed = "1.0.0";
+export const clone = { "update-window-clone": `${P}/herdr-layout`, "update-window-changes": `${P}/my work/it's here` }[name] ?? null;
+export const cloneCheck = { "update-window-clone": 0, "update-window-changes": 12 }[name] ?? 10;
+export const executed = [];
+export const exec = async (command, args) => args?.[1] === "--check" ? (executed.push([command, ...args]), { code: cloneCheck, stdout: "", stderr: "" }) : ({ code: 1, stdout: "", stderr: "not a git repository" });
 export const watchFolder = () => Object.assign(new Promise(() => {}), { cancel() {} });
 export const quotaText = name === "noquota" ? null : JSON.stringify({
   version: 1, updated_at: Math.floor(min(1) / 1000),
   five_hour: { used_percentage: name === "highquota" ? 93.4 : 42, resets_at: Math.floor((name === "stale" ? min(5) : NOW + 164.5 * 60000) / 1000) },
   seven_day: { used_percentage: 78, resets_at: Math.floor((NOW + 3 * 86400000) / 1000) },
 });
-export const readTextFile = async () => quotaText;
+export const readTextFile = async path => path.endsWith("/VERSION") ? `${installed}\n` : path.endsWith("/clockworks-source") ? clone && `${clone}\n` : quotaText;

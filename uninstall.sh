@@ -10,6 +10,7 @@ if grep -Eq '"layout" *: *"cw-herdr"' "$app/shared.json" 2>/dev/null; then
 fi
 rm -f "$app/layouts/cw-herdr.json" "$app/layouts/cw-herdr.svg" "$app/layouts/.state/cw-herdr.json"
 rm -rf "$app/mods/clockworks-side"
+rm -f "$app/clockworks-source"
 echo "Removed from $app."
 echo "Close any \"Journal\" pane still open in a tab: it has nothing to show any more."
 echo "If a status line calls quota.sh, take that line out. Your groups stay in Herdr's shared.json."

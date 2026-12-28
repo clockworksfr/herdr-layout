@@ -1,15 +1,17 @@
 // The sidebar's body: counters, "For you", then the tree: spaces without a group, and the groups.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, focused, layoutOptions, machines, panes, run, setAgentOrder, setShared, shared, spaces, terminals, window } from "herdr";
+import { agents, focused, home, layoutOptions, machines, panes, run, setAgentOrder, setShared, settings, shared, spaces, terminals, window } from "herdr";
 import {
   FILTERS, STATES, activeSpaces, buildTree, countStates, duration, filterTree, flatten, forYou, mostUrgent, newsOf, pruneRead,
 } from "./logic.js";
 import { arrange, colorOf, foldGroup } from "./groups.js";
 import { READ, openJournal } from "./panel.js";
 import { Prober } from "./probe.js";
+import { terminalsBySpace, terminalsMode } from "./shells.js";
 import { SidebarDrag } from "./drag.js";
 import { SpaceFacts, changeGroups, currentGroups, groupLabel, groupTile, looks, markFill, openGroupEditor, openGroupMenu, spaceLabel, spaceMark } from "./spaces.js";
+import { Updates } from "./updates.js";
 import { icon } from "./menus.js";
 import { chevron, quiet, stateColor, stateIcon, text } from "./ui.js";
 
@@ -33,6 +35,7 @@ export class SideList {
     this.live = live;
     this.prober = new Prober(cx, live);
     this.facts = new SpaceFacts(cx, live);
+    this.updates = new Updates(cx, live);
     this.scroll = ScrollHandle.new();
     this.drag = new SidebarDrag(this.scroll);
     this.filter = null;
@@ -66,12 +69,23 @@ export class SideList {
     // alt-up / alt-down follow the spaces from top to bottom.
     const order = [...loose, ...groups.flatMap(g => g.rows)];
     setAgentOrder(order.flatMap(r => r.all).filter(n => n.pane && n.kind !== "sub").map(n => n.address));
+    // What the space rows on screen will ask for: see terms().
+    this.prober.wanted = [];
     return { now, sp, tree, groups };
   }
 
   // What the rows need to know, read once per drawing.
   world(now, sp) {
-    return { now, colors: this.facts.colors(sp, machines()), looks: looks(), ps: panes() };
+    return { now, colors: this.facts.colors(sp, machines()), looks: looks(), ps: panes(), terms: new Map() };
+  }
+
+  // Terminals without an agent, by space. A counter filters agents: no terminal then.
+  terminals(tree, sp, ps) {
+    const mode = this.filter ? "off" : terminalsMode(layoutOptions().terminals);
+    if (mode === "off") return new Map();
+    const listed = new Set(tree.flatMap(r => r.all).filter(n => n.kind !== "sub").map(n => n.address));
+    return terminalsBySpace({ mode, spaces: sp, terminals: terminals(), panes: ps, listed, commands: this.prober.commands, home: home(),
+      titleOf: space => { const git = this.facts.gitOf(space, ps); return [spaceLabel(space), space.name, git?.name, git?.branch]; } });
   }
 
   open(node) {
@@ -185,6 +199,40 @@ export class SideList {
     return [row, ...(folded ? [] : under.flatMap((n, i) => this.rows(t, n, now, depth + 1, i === under.length - 1)))];
   }
 
+  // Terminals without an agent: smaller and quieter than agents, a command in the terminal's font.
+  terms(t, space, { running, free }) {
+    const open = Boolean(stored("shells.open")[space.id]), alone = free.length === 1;
+    const loose = free.filter(n => n.named || alone), same = free.filter(n => !n.named && !alone);
+    this.prober.wanted.push(...running.filter(n => n.ask).map(n => ({ address: n.address, program: n.program })));
+    const rows = [...running, ...loose].map(n => this.term(t, n));
+    if (same.length < 2) return [...rows, ...same.map(n => this.term(t, n))];
+    const inside = !open && same.some(n => n.focused);
+    const head = this.termRow(t, `terms-${space.id}`, { glyph: t.dim, shown: inside })
+      .tooltip(open ? "Hide these shells" : "Show these shells").accessibility_label(`${same.length} shells`)
+      .on_click((_e, cx) => this.fold("shells.open", space.id, !open, cx))
+      .child(text().flex_1().text_size(12).text_color(inside ? t.foreground : t.muted).child(`${same.length} shells`))
+      .child(h_flex().flex_none().w(18).justify_center().child(chevron(t, open)));
+    return [...rows, head, ...(open ? same.map(n => this.term(t, n, 1)) : [])];
+  }
+
+  termRow(t, id, { glyph, shown, depth = 0 }) {
+    return h_flex().id(id).flex_none().h(24).pl(PAD + STEP * (depth + 1)).pr(8).gap(7).items_center().rounded(7)
+      .bg(shown ? t.selected : "#00000000").when(!this.drag.on, el => el.hover(s => s.bg(t.hover))).cursor_pointer()
+      .child(svg("mods/workspace-chrome/terminal.svg").size(13).flex_none().text_color(glyph));
+  }
+
+  term(t, n, depth = 0) {
+    const ink = n.focused ? t.foreground : n.free ? t.muted : `${t.foreground}cc`;
+    const where = n.cwd && home() && (n.cwd === home() || n.cwd.startsWith(`${home()}/`)) ? `~${n.cwd.slice(home().length)}` : n.cwd;
+    return this.termRow(t, `term-${n.address}`, { glyph: n.free ? t.dim : t.ansi6, shown: n.focused, depth })
+      .tooltip([n.title, n.named && n.label, n.free ? "Free" : "Running", where].filter(Boolean).join("\n"))
+      .accessibility_label(`Terminal ${n.title}`).on_click(() => this.open(n))
+      .child(text().flex_1().text_size(n.named ? 12 : 11.5).when(!n.named && !n.free, el => el.font_family(settings().font_family ?? "JetBrains Mono"))
+        .text_color(ink).child(n.title))
+      .when(Boolean(n.machine), el => el.child(text().flex_none().max_w(60).text_size(10.5).text_color(t.dim).child(n.machine)))
+      .when(Boolean(n.folder), el => el.child(text().flex_none().max_w(110).text_size(11).text_color(t.dim).child(n.folder)));
+  }
+
   space(t, r, world, group) {
     const { space } = r, { now, colors, ps } = world, look = world.looks[space.id];
     const resting = !this.filter && !this.active.has(space.id);
@@ -192,7 +240,8 @@ export class SideList {
     // rest were a section of their own).
     const open = Boolean(this.filter) || (stored("spaces.active")[space.id] ?? stored("spaces.rest")[space.id] ?? true);
     const git = this.facts.gitOf(space, ps);
-    const highlight = space.active && !r.all.some(n => n.focused && open);
+    const terms = world.terms.get(space.id) ?? null, below = r.agents.length > 0 || Boolean(terms);
+    const highlight = space.active && !(open && (r.all.some(n => n.focused) || terms && [...terms.running, ...terms.free].some(n => n.focused)));
     // A title even at rest: that shows on its agents first.
     const head = h_flex().id(`space-${space.id}`).flex_none().h(28).px(PAD).gap(8).items_center().rounded(7)
       .bg(highlight ? t.selected : "#00000000").when(!this.drag.on, el => el.hover(s => s.bg(t.hover))).cursor_pointer()
@@ -206,16 +255,16 @@ export class SideList {
       .child(git ? this.facts.gitTail(git, space.name, t) : div().flex_1())
       .when(resting && !open && Boolean(r.agents.length), el => el.child(h_flex().flex_none().gap(5).items_center().text_size(11.5).text_color(t.muted)
         .child(stateIcon(t, "idle", 12)).when(Boolean(r.at), el => el.child(duration(now - r.at)))))
-      .child(r.agents.length ? quiet(h_flex().id(`space-fold-${space.id}`).flex_none().size(18).items_center().justify_center().rounded(4)
+      .child(below ? quiet(h_flex().id(`space-fold-${space.id}`).flex_none().size(18).items_center().justify_center().rounded(4)
         .hover(s => s.bg(t.hover)).tooltip(open ? "Fold" : "Expand"))
         .on_click((_e, cx) => { cx.stop_propagation(); if (!this.filter) this.fold("spaces.active", space.id, !open, cx); })
         .child(chevron(t, open)) : div().flex_none().w(18));
     // A folded space still says what is most urgent in it.
     const closed = !open && !resting && r.state && r.state !== "idle";
-    return [closed ? head.child(stateIcon(t, r.state, 13)) : head, ...(open ? r.agents.flatMap(n => this.rows(t, n, now)) : [])];
+    return [closed ? head.child(stateIcon(t, r.state, 13)) : head, ...(open ? r.agents.flatMap(n => this.rows(t, n, now)) : []), ...(open && terms ? this.terms(t, space, terms) : [])];
   }
 
-  // What a drag aims at from a space's title or its agents: before the space, or after all of it.
+  // What a drag aims at from a space's title or the rows under it: before the space, or after all of it.
   // A dragged group goes around the whole group instead.
   overSpace({ space }, group, after, index, cx) {
     if (!this.drag.on) return;
@@ -326,6 +375,7 @@ export class SideList {
   render(t, width) {
     const { now, sp, tree, groups } = this.model();
     const ms = machines(), counts = countStates(tree), world = this.world(now, sp);
+    world.terms = this.terminals(tree, sp, world.ps);
     const { loose, groups: shown } = arrange(filterTree(tree, this.filter), groups);
     const sections = this.facts.machineSections(sp);
     const rows = [];
@@ -362,6 +412,7 @@ export class SideList {
           .child(this.filter ? "No agent in this state." : "No open space.")))
         .when(!this.filter && sp.length > 0, el => el.child(this.newGroup(t))))
       .when(this.drag.grouped, el => el.child(this.dropOut(t)))
+      .children([this.updates.notice(t, false)].filter(Boolean))
       .children(this.drag.on ? [this.dragLabel(t, sp, groups, world)].filter(Boolean) : []);
   }
 
@@ -370,9 +421,10 @@ export class SideList {
   rail(t) {
     const { now, sp, tree, groups } = this.model();
     const world = this.world(now, sp), { loose } = arrange(tree, groups);
-    return v_flex().id("clockworks-rail").size_full().min_h(0).px(6).gap(4).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
+    const cells = v_flex().id("clockworks-rail").flex_1().min_h(0).px(6).gap(4).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
       .children([...loose.map(r => this.railSpace(t, r, world)),
         ...groups.flatMap(g => [this.railGroup(t, g), ...(g.folded ? [] : g.rows.map(r => this.railSpace(t, r, world, g)))])]);
+    return v_flex().size_full().min_h(0).child(cells).children([this.updates.notice(t, true)].filter(Boolean));
   }
 
   railSpace(t, { space, all, state }, world, group = null) {

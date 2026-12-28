@@ -11,6 +11,7 @@ import { quotaLevel, readQuota, timeLeft, duration } from "./logic.js";
 import { SidebarMenu, formatShortcut } from "./menus.js";
 import { DEFAULT_SIDEBAR_WIDTH, SIDEBAR, expanded, findNode, rememberWidth, sidebarMode, toggleSidebar } from "./sidebar.js";
 import { JournalPanel } from "./panel.js";
+import { UpdateWindow } from "./updates.js";
 import { iconButton, quiet, text } from "./ui.js";
 
 const QUOTA_FILE = "~/.claude/quota.json";
@@ -19,6 +20,7 @@ export default class ClockWorksSide extends View {
   init(_props, cx) {
     const options = props();
     if (options?.menu === "group-edit") { this.menu = new GroupEditor(cx, options); return; }
+    if (options?.menu === "update") { this.menu = new UpdateWindow(cx); return; }
     if (options?.menu) { this.menu = new SidebarMenu(options, cx); return; }
     this.part = options?.part ?? "list";
     const live = !checking();

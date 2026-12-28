@@ -4,10 +4,12 @@ Layout `cw-herdr` et mod `clockworks-side` pour l’app desktop Herdr (`herdr-ap
 
 ## Structure
 
-- `layouts/cw-herdr.json` : `main` de Herdr, avec une autre barre et les options `activity_line` et `read_after`. Garder les ids de nœuds (`sidebar`, `sheet-left-margin`…) : le mod livré `sheet-tabs` les cherche.
+- `layouts/cw-herdr.json` : `main` de Herdr, avec une autre barre et les options `activity_line`, `read_after`, `terminals` et `update_notice`. Garder les ids de nœuds (`sidebar`, `sheet-left-margin`…) : le mod livré `sheet-tabs` les cherche.
 - `mods/clockworks-side/` : un mod, trois blocs (`props.part` : `top`, `list`, `foot`) et un panneau (`journal`).
   - `logic.js` : toute la déduction, en fonctions pures, sans import de `herdr`.
   - `probe.js` + `probe.sh` : lecture des fichiers de Claude Code. `list.js` : le corps. `main.js` : haut et pied.
+  - `shells.js` (pur) : terminaux sans agent (option `terminals` : `off`, `running`, `all`). `commandLabel` ne montre que le programme et une sous-commande d’une liste connue : ne jamais afficher un autre argument, ni le titre du panneau (le shell y écrit la commande entière). Ces lignes restent hors de `buildTree`, donc hors des compteurs, de « For you » et de l’état des groupes.
+  - `version.js` (pur) et `updates.js` : avis « Update available », seul accès réseau du mod (`fetch` de `VERSION` sur GitHub, une fois par jour au plus, jamais si l’option est coupée). N’en garder qu’un numéro `x.y.z`. État partagé : `clockworks.update`. `update.sh` : `git pull --ff-only` puis `install.sh`, jamais autre chose dans le clone. Chemin du clone : `~/.config/herdr-app/clockworks-source`, écrit par `install.sh`.
   - `journal.js` (pur : analyse du journal, délai de lecture), `journal.sh` (lecture bornée), `panel.js` (le panneau, `openJournal`). État partagé : `clockworks.journals` (onglet → sous-agent montré), `clockworks.read` (sous-agent → heure de lecture).
   - `rich.js` (pur) : Markdown léger, code, commandes et sorties du journal en morceaux stylés. Fait une fois par version (`dress`, dans `show`), jamais au dessin. Texte non fiable : balayages linéaires, pas de `TextView` (liens et images).
   - `groups.js` (pur) : groupes, couleurs, icônes et effet d’un dépôt (`planSpace`, `planGroup`) ; `editor.js` : la fenêtre d’un groupe. État partagé : `clockworks.groups`, `clockworks.looks` (couleur et icône choisies à la main). Couleur d’un space : `looks`, sinon groupe, sinon `space.colors`. L’ordre dans un groupe est celui de Herdr, pas celui de la liste stockée. Ne jamais renommer un identifiant d’icône ou de couleur : ils sont enregistrés.
@@ -16,6 +18,7 @@ Layout `cw-herdr` et mod `clockworks-side` pour l’app desktop Herdr (`herdr-ap
   - `spaces.js`, `menus.js`, `sidebar.js` : adaptés de `sheet-side` (livré, Apache-2.0).
   - `quota.sh` : écrit `<profil>/quota.json` depuis une statusline. Il est dans le mod pour suivre une copie à la main.
 - `RECIPE.md`, `preview.png` : format de partage de Herdr. Dépôt public : données fictives partout, `design/` hors du dépôt.
+- **Publier une mise à jour** : augmenter `mods/clockworks-side/VERSION` (la référence, lue par les autres sur `main`) et `package.json`, puis pousser. Sans cela, personne n’est averti. Un test vérifie qu’ils concordent.
 - Scripts : sh POSIX, Linux et macOS (`stat` diffère).
 
 ## Vérifier
@@ -44,7 +47,10 @@ Observés le 28/12/2026, Herdr core 0.1.23 :
 
 Non vérifiés ici :
 
+- `fetch` depuis la fenêtre : `herdr-app check` s’arrête avant toute réponse. Il n’a ni délai ni limite de taille : d’où `Range` et `cx.timer.after`.
+- `tab.new` avec `argv` : l’AGENTS.md de Herdr dit que le programme tourne dans le shell interactif, qui reste ouvert ensuite.
 - `pane.split` donne le clavier au nouveau panneau après coup : un `pane.focus` lancé juste après ne suffit pas. Le panneau le rend lui-même, par `handBack` dans `panel.js`.
 - Un onglet garde son id au redémarrage : sinon `panel.js` se rabat sur l’unique panneau ouvert.
-- `terminals()` expose `foreground` et `report` dans la fenêtre : des mods publiés s’en servent. Sans `foreground`, `probe.js` passe par `hc get`.
+- `terminals()` expose `foreground` et `report` dans la fenêtre : des mods publiés s’en servent. Sans `foreground`, `probe.js` passe par `hc get` ; pour un terminal sans agent, seulement s’il est à l’écran, au plus toutes les 20 s.
+- Sans `foreground`, un script lancé par `bash x.sh` peut passer pour un shell libre : seul `program.shell` le dit alors.
 - Un sous-agent qui attend les siens sort de `records` : lu dans le mod `agents-tree`.

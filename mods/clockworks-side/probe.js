@@ -2,10 +2,12 @@
 // last did and when, and whether a subagent finished. This computer only.
 import { appHome, exec, hc, terminals, window } from "herdr";
 import { parseProbe, readTranscript, splitRecords, subKey, trackSubagents } from "./logic.js";
+import { commandLabel } from "./shells.js";
 
 const EVERY = 4000;
 const TAIL = 131072; // one tool result can fill a long line
 const STORE = "subagents";
+const ASK_AGAIN = 20000, ASK_AT_ONCE = 6; // commands of terminals without an agent
 
 export class Prober {
   constructor(cx, live) {
@@ -13,6 +15,8 @@ export class Prober {
     this.metas = {}; // key -> { title, parent, finished, finishedAt, startedAt }
     this.read = {}; // key -> [mtime:size, answer], so an unchanged file is parsed once
     this.pids = new Map();
+    this.wanted = []; // terminals without an agent on screen whose command Herdr didn't give
+    this.commands = {}; // address -> { program, label, at }; the command itself isn't kept
     this.live = live;
     this.subs = {};
     if (!live) return;
@@ -61,6 +65,22 @@ export class Prober {
     });
   }
 
+  // Only those on screen, a few at a time, and not again while their program stays the same.
+  async askCommands() {
+    const now = Date.now(), next = {};
+    for (const { address, program } of this.wanted) if (this.commands[address]?.program === program) next[address] = this.commands[address];
+    const due = this.wanted.filter(w => !w.address.includes("/") && !(now - next[w.address]?.at < ASK_AGAIN)).slice(0, ASK_AT_ONCE);
+    await Promise.all(due.map(async ({ address, program }) => {
+      let label = next[address]?.label ?? "";
+      try {
+        const r = await hc(["get", address, "--json"]);
+        if (r.code === 0) label = commandLabel(JSON.parse(r.stdout).foreground?.argv);
+      } catch {}
+      next[address] = { program, label, at: Date.now() };
+    }));
+    this.commands = next;
+  }
+
   async refresh() {
     const args = [], all = terminals();
     for (const t of all) {
@@ -76,6 +96,7 @@ export class Prober {
       if (pid) args.push(t.address, String(pid), ids.join(",") || "-");
     }
     const before = this.signature();
+    await this.askCommands();
     const logs = {}, metas = {}, read = {};
     if (args.length) {
       const r = await exec("sh", [`${appHome()}/mods/clockworks-side/probe.sh`, String(TAIL), ...args], { timeout: 10000 });
@@ -107,6 +128,7 @@ export class Prober {
     return JSON.stringify([
       Object.entries(this.logs).map(([k, l]) => [k, l.phase, l.activity, l.at && Math.floor(l.at / 60000)]),
       Object.entries(this.metas).map(([k, m]) => [k, m.parent, m.finished, m.startedAt]),
+      Object.entries(this.commands).map(([k, c]) => [k, c.label]),
     ]);
   }
 }

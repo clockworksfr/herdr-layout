@@ -11,6 +11,7 @@ One sidebar for the [Herdr](https://herdr.dev) desktop app: what needs you, then
 - **Groups of spaces**, with a name, one of 12 colors and one of 51 icons. Drag spaces and groups around; a line shows exactly where they will land.
 - **Subagents of Claude Code**, live, with what they are doing. Click one to read its journal beside its parent: instructions, tools, result. A finished one counts as read after 5 seconds on screen.
 - **Claude Code limits** (5 hours, 7 days) at the bottom, if you set them up.
+- **Terminals without an agent**, if you turn them on: dev servers, builds, logs and free shells, one click away.
 - A narrow **rail** when the sidebar is folded.
 
 ### The states
@@ -79,13 +80,32 @@ A new installation has none. Click *New group* under the list, or right-click a 
 - **Colors**: a space takes its group's color until you pick one for it in its menu; the last swatch gives the group's back.
 - An emoji at the start of a name replaces the icon.
 
-Options (activity line, reading delay, gaps, marks…) are in Settings > Look.
+## Terminals without an agent
+
+*Settings > Look > Terminals in the tree*:
+
+- **Off** (default).
+- **Running only**: terminals where something other than the shell runs.
+- **All**: free shells too. Several in one space share a line, such as "3 shells", that opens on click.
+
+Each shows its pane's name if you gave it one, else its command, and its folder when it isn't the space's. Only the program and a known subcommand are shown (`npm run dev`, `docker compose logs`), never options, their values or other arguments: a command line may hold a password. They count in no counter and are hidden while one filters the list.
+
+Other options (update notice, activity line, reading delay, gaps, marks…) are in Settings > Look.
 
 ## Update and remove
+
+When a new version is out, *Update available* shows at the bottom of the sidebar. Click it: nothing is installed before that.
+
+- **Installed from a git clone that is still there**: *Update now* opens a tab that runs `git pull --ff-only` in the clone, then `install.sh`. It stops, changing nothing, if the clone isn't on `main`, has local changes, or isn't this repository.
+- **Otherwise**: the window gives the commands to copy, and a sentence for an agent in Herdr.
+
+*Skip this version* hides it until the next one. By hand:
 
 ```sh
 git pull && ./install.sh     # the version it replaces is kept in clockworks-backups/
 ```
+
+Your groups, options and quota path are kept. To remove everything:
 
 ```sh
 herdr-app do layout.switch --name main
@@ -97,9 +117,9 @@ Close any *Journal* pane first, and take the `quota.sh` line out of your status 
 ## What it reads and runs
 
 - **Reads** Claude Code's sessions, transcripts and subagent journals (`~/.claude*/sessions`, `~/.claude*/projects`) and the `quota.json` you chose. A bounded part of each file, on this computer only, never written to. A profile kept elsewhere than `~/.claude*` isn't seen.
-- **Runs** its two scripts `probe.sh` and `journal.sh` with `sh`; `git rev-parse`, `symbolic-ref` and `rev-list` in your spaces' folders; Herdr's `hc` to list machines and look up a terminal, and, only when you click *Connect* on a rebuilt machine, to remove it and add it again (`machine rm`, `machine add`). For a space on a remote machine, Herdr runs `git` there.
-- **Network**: none of its own. No `fetch`, no telemetry; journals never load a link or a picture.
-- **Stores** groups, colors and read marks in Herdr's `shared.json`, and folds in the mod's local storage.
+- **Runs** its scripts `probe.sh` and `journal.sh` with `sh`, and `update.sh` when you open the update window (local `git` questions about your clone) or click *Update now*; `git rev-parse`, `symbolic-ref` and `rev-list` in your spaces' folders; Herdr's `hc` to list machines and look up a terminal (its process, and the command of one listed without an agent, of which only the shortened name is kept), and, only when you click *Connect* on a rebuilt machine, to remove it and add it again (`machine rm`, `machine add`). For a space on a remote machine, Herdr runs `git` there.
+- **Network**: one request, to see whether there is a new version: a `GET` of [`VERSION`](mods/clockworks-side/VERSION), a file of a few bytes, on `raw.githubusercontent.com`. At start, then once a day at most, only while the window is visible; after a failure, again an hour later, then less and less often. It carries no identifier and nothing about you or your spaces, but GitHub sees your IP address, as with any request. Only a version number is kept from the answer. To turn it off: *Settings > Look > Update notice*; then no request is made at all. *Update now* runs `git pull`, which contacts GitHub too, only when you click. No telemetry; journals never load a link or a picture.
+- **Stores** groups, colors, read marks and the last version seen in Herdr's `shared.json`, the path of your clone in `clockworks-source` beside it (written by `install.sh`), and folds in the mod's local storage.
 
 ## Limits
 
