@@ -101,7 +101,8 @@ export const isFreeShell = argv => Array.isArray(argv) && argv.length > 0 && SHE
 // Programs that mostly wait for the person: open, but not at work.
 const INTERACTIVE = new Set(["vim", "nvim", "vi", "view", "nano", "hx", "helix", "emacs", "micro", "less", "more", "man", "most",
   "ssh", "mosh", "tmux", "screen", "zellij", "top", "htop", "btop", "nvtop", "lazygit", "lazydocker", "tig", "k9s", "fzf",
-  "ranger", "yazi", "nnn", "lf", "mc", "psql", "mysql", "mariadb", "sqlite3", "redis-cli", "mongosh", "ipython", "irb"]);
+  "ranger", "yazi", "nnn", "lf", "mc", "psql", "mysql", "mariadb", "sqlite3", "redis-cli", "mongosh", "ipython", "irb",
+  "sudo", "doas", "su"]); // alone: a root shell
 
 // Those that stay up: nothing to wait for. Read from the label only.
 const SERVERS = [
@@ -120,6 +121,10 @@ const ANSWER = "(?:\\p{L}|yes|no|oui|non|ja|nein|s[i\\u00ed]|\\[?fingerprint\\]?
 const CHOICE = new RegExp(`[\\[(<]\\s?${ANSWER}(?:\\s?[/|]\\s?${ANSWER})+\\s?[\\])>]\\s?[?:]?$`, "iu"); // "[Y/n]", "(yes/no)?"
 const KEY = /\b(?:press|hit) \W?(?:enter|return|any key)\W?(?: to (?:continue|proceed|exit|quit|close|confirm))?\W*$/i;
 const PICKED = /^\s*(?:│\s*)?[❯●◉›]\s/, ASKED = /^\s*[?◆]\s/;
+
+// Which answers of asks.sh are worth reading the screen for. An editor or a pager shows any text:
+// only a hidden password counts there. A remote shell may ask like a program here.
+export const mayAsk = (how, label) => how === "secret" || Boolean(how) && how !== "busy" && (isAtWork(label) || /^(?:ssh|mosh)\b/.test(label));
 
 // `how`: what asks.sh said. Only a program seen reading may ask in any words.
 export function isQuestion(how, screen) {
@@ -153,8 +158,9 @@ export function folderLabel(cwd, folder, home) {
 }
 
 // Map of space id -> { running, free }. `listed`: the addresses the tree already shows.
-// `asks`: address -> since when it waits for an answer. `titleOf`: what a space's title already says. `commands`: address -> { program, label }, for those whose command had to be asked for.
-export function terminalsBySpace({ mode, spaces, terminals, panes, listed, commands = {}, asks = {}, home = "", titleOf = s => [s.name] }) {
+// `asks`: address -> since when it waits for an answer. `titleOf`: what a space's title already says.
+// `hidden`: address -> label of a program Herdr doesn't see, sudo's. `watched` receives what the prober may look at. `commands`: address -> { program, label }, for those whose command had to be asked for.
+export function terminalsBySpace({ mode, spaces, terminals, panes, listed, commands = {}, hidden = {}, asks = {}, watched = [], home = "", titleOf = s => [s.name] }) {
   const found = new Map();
   if (mode === "off") return found;
   const byTab = new Map(spaces.flatMap(s => (s.tabs ?? []).map(tab => [tab.id, s])));
@@ -184,21 +190,22 @@ export function terminalsBySpace({ mode, spaces, terminals, panes, listed, comma
     const space = pane ? byTab.get(pane.tab) : byId.get(`${machine}${t.labels?.["herdr.space"]}`);
     if (!space) continue;
     const p = pane?.program ?? t.program ?? null, argv = t.foreground?.argv;
-    const free = argv?.length ? isFreeShell(argv) : p?.shell ?? true;
+    const unseen = machine ? null : hidden[t.address];
+    const free = unseen ? false : argv?.length ? isFreeShell(argv) : p?.shell ?? true;
+    if (!machine && !p?.agent) watched.push({ address: t.address, free: free || Boolean(unseen) });
     if (free && mode !== "all") continue;
     const own = pane?.name || t.name || "", known = commands[t.address];
     const process = program(String(p?.name ?? "").split(/\s+/)[0]);
-    const label = free ? process || "shell" : p?.agent ? p.name
+    const label = unseen ? unseen : free ? process || "shell" : p?.agent ? p.name
       : (argv?.length ? commandLabel(argv) : known?.program === p?.name && known?.label) || process || "process";
-    const cwd = pane?.cwd ?? t.cwd ?? null, busy = !free && !p?.agent && isAtWork(label, argv);
-    // A remote shell may ask too.
-    const watched = !machine && (busy || !free && /^(?:ssh|mosh)\b/.test(label)), since = watched ? asks[t.address] ?? null : null;
+    const cwd = pane?.cwd ?? t.cwd ?? null, busy = !free && !p?.agent && isAtWork(label, unseen ? null : argv);
+    const since = !free && !machine && !p?.agent ? asks[t.address] ?? null : null;
     if (!found.has(space.id)) found.set(space.id, { running: [], free: [] });
     found.get(space.id)[free ? "free" : "running"].push({
       address: t.address, pane: pane?.pane ?? null, focused: Boolean(pane?.focused), title: own || label, label, named: Boolean(own), free, cwd,
-      kind: since ? "ask" : free ? "free" : !busy ? "open" : isServer(label) ? "server" : "task", at: since, watched,
+      kind: since ? "ask" : free ? "free" : !busy ? "open" : isServer(label) ? "server" : "task", at: since,
       folder: folderOf(space, t.address, cwd), machine: machine && !space.machine ? machine.slice(0, -1) : "",
-      program: p?.name ?? null, ask: !free && !p?.agent && !argv?.length,
+      program: p?.name ?? null, ask: !unseen && !free && !p?.agent && !argv?.length,
     });
   }
   const order = (a, b) => (rank.get(a.address) ?? panes.length) - (rank.get(b.address) ?? panes.length);

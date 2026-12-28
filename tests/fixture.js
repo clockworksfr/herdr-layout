@@ -244,7 +244,7 @@ export const hc = async args => {
   if (args?.[0] === "read") { screens.push(args[1]); return { code: 0, stdout: JSON.stringify({ text: answers[args[1]] ?? "" }), stderr: "" }; }
   if (args?.[0] !== "get") return { code: 0, stdout: JSON.stringify(machineList), stderr: "" };
   asked.push(args[1]);
-  return { code: 0, stdout: JSON.stringify({ foreground: { pid: 9, argv: ["node", "server.js", "--key", SECRET] } }), stderr: "" };
+  return { code: 0, stdout: JSON.stringify({ pid: 8, foreground: { pid: 9, argv: ["node", "server.js", "--key", SECRET] } }), stderr: "" };
 };
 // A new version seen, and how this one was installed.
 if (name.startsWith("update")) store.set("clockworks.update", { version: name === "update-window-none" ? "1.0.0" : "1.1.0", at: NOW, fails: 0, skipped: name === "update-skipped" ? "1.1.0" : null });

@@ -9,7 +9,7 @@ Layout `cw-herdr` et mod `clockworks-side` pour l’app desktop Herdr (`herdr-ap
   - `logic.js` : toute la déduction, en fonctions pures, sans import de `herdr`.
   - `probe.js` + `probe.sh` : lecture des fichiers de Claude Code. `list.js` : le corps. `main.js` : haut et pied.
   - `shells.js` (pur) : terminaux sans agent (option `terminals` : `off`, `running`, `all`). `commandLabel` ne montre que le programme et une sous-commande d’une liste connue : ne jamais afficher un autre argument, ni le titre du panneau (le shell y écrit la commande entière). `kind` d’une ligne : `ask`, `task`, `server` (`SERVERS`, d’après le libellé), `open` (`INTERACTIVE`), `free`. Ces lignes restent hors de `buildTree`, donc de l’état des groupes ; seules celles qui attendent une réponse rejoignent « Needs you » et « For you », ajoutées dans `list.js`.
-  - `asks.sh` (Linux) : le programme au premier plan lit-il le clavier (`wchan` et mode du terminal) ? `isQuestion` ne lit l’écran que si c’est possible. Ne garder que l’heure (`prober.asks`), jamais le texte.
+  - `asks.sh` (Linux) : le programme au premier plan lit-il le clavier (`wchan` et mode du terminal) ? `isQuestion` ne lit l’écran que si c’est possible. Ne garder que l’heure (`prober.asks`), jamais le texte. Il nomme aussi le programme au premier plan quand Herdr ne le voit pas (`prober.hidden`).
   - `motion.js` : hauteurs des lignes qui arrivent et partent. Une ligne de l’arbre est `{ el, key, height }` : tenir `height` égal à la hauteur dessinée, sinon elle est coupée.
   - `version.js` (pur) et `updates.js` : avis « Update available », seul accès réseau du mod (`fetch` de `VERSION` sur GitHub, une fois par jour au plus, jamais si l’option est coupée). N’en garder qu’un numéro `x.y.z`. État partagé : `clockworks.update`. `update.sh` : `git pull --ff-only` puis `install.sh`, jamais autre chose dans le clone. Chemin du clone : `~/.config/herdr-app/clockworks-source`, écrit par `install.sh`.
   - `journal.js` (pur : analyse du journal, délai de lecture), `journal.sh` (lecture bornée), `panel.js` (le panneau, `openJournal`). État partagé : `clockworks.journals` (onglet → sous-agent montré), `clockworks.read` (sous-agent → heure de lecture).
@@ -48,7 +48,8 @@ Observés le 28/12/2026, Herdr core 0.1.23 :
 - Le `done` du thème est bleu, trop proche de Quiet : le mod prend `ansi10` (vert).
 - Une zone `overflow_y_scrollbar` avec `max_h` prend toute cette hauteur, même presque vide : ne la rendre défilante que si le contenu déborde (`cards`, `SidebarMenu`).
 - `run("space.new")` ne rend pas d’id : `adopt`, dans `list.js`, prend l’espace actif inconnu avant l’appel.
-
+- Pendant un `sudo`, `foreground` est nul (processus de root) et le terminal passe pour un shell libre. `pid`, celui du shell, mène au terminal, donc au programme.
+- Annuler une invite `sudo` par Ctrl+C compte dans `faillock` (trois bloquent le compte) : essayer avec un processus rendu illisible par `prctl(PR_SET_DUMPABLE, 0)`.
 - `sudo` lance sa commande dans un autre pseudo-terminal, en root : `wchan` y est illisible et le terminal est en mode brut. Seul le texte de l’écran dit alors qu’une question est posée, et rien ne dit qu’on vient d’y répondre par Entrée.
 - `cx.notify()` est refusé pendant `render`, `cx.timer.after` y est accepté.
 

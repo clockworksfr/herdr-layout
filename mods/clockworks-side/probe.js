@@ -3,13 +3,13 @@
 // wait for an answer (asks.sh). This computer only.
 import { appHome, exec, hc, terminals, window } from "herdr";
 import { parseProbe, readTranscript, splitRecords, subKey, trackSubagents } from "./logic.js";
-import { commandLabel, isQuestion } from "./shells.js";
+import { commandLabel, isQuestion, mayAsk } from "./shells.js";
 
 const EVERY = 4000;
 const TAIL = 131072; // one tool result can fill a long line
 const STORE = "subagents";
 const ASK_AGAIN = 20000, ASK_AT_ONCE = 6; // commands of terminals without an agent
-const WATCHED = 24; // terminals looked at for a question
+const WATCHED = 64; // terminals looked at for a question
 
 export class Prober {
   constructor(cx, live) {
@@ -18,8 +18,10 @@ export class Prober {
     this.read = {}; // key -> [mtime:size, answer], so an unchanged file is parsed once
     this.pids = new Map();
     this.wanted = []; // terminals without an agent on screen whose command Herdr didn't give
-    this.commands = {}; // address -> { program, label, pid, at }; the command itself isn't kept
-    this.watched = []; // addresses of the terminals that may ask something
+    this.commands = {}; // address -> { program, label, at }; the command itself isn't kept
+    this.watched = []; // terminals without an agent: { address, free, label }
+    this.shells = new Map(); // address -> pid of what it was started with; that one never changes
+    this.hidden = {}; // address -> label of the program in front, where Herdr sees none (sudo)
     this.asks = {}; // address -> since when it waits for an answer
     this.live = live;
     this.subs = {};
@@ -75,38 +77,48 @@ export class Prober {
     for (const { address, program } of this.wanted) if (this.commands[address]?.program === program) next[address] = this.commands[address];
     const due = this.wanted.filter(w => !w.address.includes("/") && !(now - next[w.address]?.at < ASK_AGAIN)).slice(0, ASK_AT_ONCE);
     await Promise.all(due.map(async ({ address, program }) => {
-      let label = next[address]?.label ?? "", pid = null;
+      let label = next[address]?.label ?? "";
       try {
         const r = await hc(["get", address, "--json"]);
-        if (r.code === 0) {
-          const { foreground } = JSON.parse(r.stdout);
-          label = commandLabel(foreground?.argv);
-          pid = foreground?.pid ?? null;
-        }
+        if (r.code === 0) label = commandLabel(JSON.parse(r.stdout).foreground?.argv);
       } catch {}
-      next[address] = { program, label, pid, at: Date.now() };
+      next[address] = { program, label, at: Date.now() };
     }));
     this.commands = next;
   }
 
   // Asking the system comes first: most screens are never read. Nothing of them is kept.
   async askQuestions(all) {
-    const args = [], next = {};
-    for (const address of this.watched.slice(0, WATCHED)) {
-      const pid = all.find(t => t.address === address)?.foreground?.pid ?? this.commands[address]?.pid;
+    const args = [], next = {}, hidden = {}, here = new Map(this.watched.slice(0, WATCHED).map(w => [w.address, w]));
+    for (const address of this.shells.keys()) if (!here.has(address)) this.shells.delete(address);
+    let asked = 0;
+    for (const address of here.keys()) {
+      let pid = all.find(t => t.address === address)?.foreground?.pid ?? this.shells.get(address);
+      if (!pid && asked < ASK_AT_ONCE) {
+        asked++;
+        try {
+          const r = await hc(["get", address, "--json"]);
+          if (r.code === 0) pid = JSON.parse(r.stdout).pid;
+        } catch {}
+        if (pid) this.shells.set(address, pid);
+      }
       if (pid) args.push(address, String(pid));
     }
     if (args.length) {
       const r = await exec("sh", [`${appHome()}/mods/clockworks-side/asks.sh`, ...args], { timeout: 10000 });
-      const how = (r.stdout ?? "").split("\n").map(l => l.split(" ")).filter(([, h]) => h && h !== "busy");
-      await Promise.all(how.map(async ([address, h]) => {
+      await Promise.all((r.stdout ?? "").split("\n").map(async line => {
+        const [said, ...argv] = line.split("\t"), [address, how] = said.split(" "), one = here.get(address);
+        if (!one) return;
+        if (one.free && argv.length) hidden[address] = commandLabel(argv) || "process";
+        if (one.free && !hidden[address] || !mayAsk(how, hidden[address] ?? one.label)) return;
         try {
           const screen = await hc(["read", address, "--json"]);
-          if (screen.code === 0 && isQuestion(h, JSON.parse(screen.stdout).text)) next[address] = this.asks[address] ?? Date.now();
+          if (screen.code === 0 && isQuestion(how, JSON.parse(screen.stdout).text)) next[address] = this.asks[address] ?? Date.now();
         } catch {}
       }));
     }
     this.asks = next;
+    this.hidden = hidden;
   }
 
   async refresh() {
@@ -125,7 +137,7 @@ export class Prober {
     }
     const before = this.signature();
     await this.askCommands();
-    try { await this.askQuestions(all); } catch { this.asks = {}; }
+    try { await this.askQuestions(all); } catch { this.asks = {}; this.hidden = {}; }
     const logs = {}, metas = {}, read = {};
     if (args.length) {
       const r = await exec("sh", [`${appHome()}/mods/clockworks-side/probe.sh`, String(TAIL), ...args], { timeout: 10000 });
@@ -158,7 +170,7 @@ export class Prober {
       Object.entries(this.logs).map(([k, l]) => [k, l.phase, l.activity, l.at && Math.floor(l.at / 60000)]),
       Object.entries(this.metas).map(([k, m]) => [k, m.parent, m.finished, m.startedAt]),
       Object.entries(this.commands).map(([k, c]) => [k, c.label]),
-      this.asks,
+      this.asks, this.hidden,
     ]);
   }
 }

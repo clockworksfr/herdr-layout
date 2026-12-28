@@ -127,8 +127,9 @@ test("a terminal that waits: like an agent that does", async () => {
 test("the screen is read only when a question is possible, and never kept", async () => {
   const { view, fixture, draw } = await show("terminals-all:list"), { prober } = view.list;
   draw();
-  assert.ok(prober.watched.includes("s8") && !prober.watched.includes("s7") && !prober.watched.includes("s9"));
-  Object.assign(fixture.answers, { asks: "s8 read\nsa busy\nsd unsure\n", s8: `token ${fixture.secret}\nSure?`, sd: "training" });
+  for (const [id, free] of [["s8", false], ["s7", true], ["s9", false]]) assert.equal(prober.watched.find(w => w.address === id).free, free, id);
+  assert.ok(!prober.watched.some(w => w.address === "sf"), "an agent isn't looked at");
+  Object.assign(fixture.answers, { asks: "s8 read\nsa busy\nsd unsure\ns7 unsure\ns9 unsure\n", s8: `token ${fixture.secret}\nSure?`, sd: "training" });
   assert.equal(await prober.refresh(), true);
   assert.deepEqual(fixture.screens.sort(), ["s8", "sd"], "not the busy one");
   assert.deepEqual(Object.keys(prober.asks), ["s8"]);
@@ -219,15 +220,38 @@ test("a command Herdr didn't give is asked once, only for a row on screen, and k
   assert.equal(await prober.refresh(), true, "a redraw is due");
   assert.equal(said1(draw(), "term-se"), "node server.js");
   await prober.refresh();
-  assert.deepEqual(fixture.asked, ["se"]);
+  assert.deepEqual(fixture.asked, ["se", "se"], "its command, and once for all the pid it started with");
   assert.ok(!JSON.stringify(prober.commands).includes(fixture.secret));
   prober.commands.se.at -= 21000;
   await prober.refresh();
-  assert.equal(fixture.asked.length, 2);
+  assert.equal(fixture.asked.length, 3);
   byId(draw(), "space-fold-scripts").on.on_click({}, cx);
   draw(); await prober.refresh();
-  assert.equal(fixture.asked.length, 2);
+  assert.equal(fixture.asked.length, 3);
   assert.deepEqual(prober.commands, {}, "forgotten once off screen");
+});
+
+test("sudo: Herdr sees a free shell, the terminal says otherwise", async () => {
+  for (const scenario of ["terminals-all:list", "terminals-running:list"]) {
+    const { view, fixture, draw } = await show(scenario), { prober } = view.list;
+    draw();
+    Object.assign(fixture.answers, { asks: `s7 secret\tsudo\tpacman\t-S\t${fixture.secret}\n`, s7: "[sudo] password for me:" });
+    assert.equal(await prober.refresh(), true);
+    assert.match(said1(draw(), "term-s7"), /^pacman \| Needs you/, scenario);
+    assert.ok(!everything(draw()).includes(fixture.secret) && !JSON.stringify(prober.hidden).includes(fixture.secret));
+    fixture.answers.asks = "s7 unsure\tsudo\tpacman\t-S\n";
+    fixture.answers.s7 = "downloading";
+    await prober.refresh();
+    assert.equal(said1(draw(), "term-s7"), "pacman");
+    assert.ok(blinks(draw(), "term-s7"), "at work");
+    fixture.answers.asks = "s7 secret\tsudo\tvim\tx\n"; fixture.answers.s7 = "Password:";
+    await prober.refresh();
+    assert.match(said1(draw(), "term-s7"), /^vim \| Needs you/, "an editor behind a password");
+    fixture.answers.asks = "s7 unsure\n";
+    await prober.refresh();
+    assert.deepEqual([prober.asks, prober.hidden], [{}, {}], "back to the shell");
+    fixture.asked.length = 0;
+  }
 });
 
 test("another machine's terminals, with or without a pane", async () => {

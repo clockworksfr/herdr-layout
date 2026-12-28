@@ -109,9 +109,10 @@ export class SideList {
 
   // Terminals without an agent, by space, and those of them that wait for an answer.
   terminals(tree, sp, ps) {
-    const found = this.findTerminals(tree, sp, ps), names = new Map(sp.map(s => [s.id, s.name]));
+    const watched = [], found = this.findTerminals(tree, sp, ps, watched), names = new Map(sp.map(s => [s.id, s.name]));
     const running = [...found].flatMap(([id, e]) => e.running.map(n => ({ ...n, key: `term-${n.address}`, spaceName: names.get(id), space: id })));
-    this.prober.watched = running.filter(n => n.watched).map(n => n.address);
+    const labels = new Map(running.map(n => [n.address, n.label]));
+    this.prober.watched = watched.map(w => ({ ...w, label: labels.get(w.address) ?? "" }));
     return { found, asks: running.filter(n => n.kind === "ask") };
   }
 
@@ -122,11 +123,11 @@ export class SideList {
     return new Map([...found].map(([id, e]) => [id, { running: e.running.filter(n => n.kind === "ask"), free: [] }]).filter(([, e]) => e.running.length));
   }
 
-  findTerminals(tree, sp, ps) {
+  findTerminals(tree, sp, ps, watched) {
     const mode = terminalsMode(layoutOptions().terminals);
     if (mode === "off") return new Map();
     const listed = new Set(tree.flatMap(r => r.all).filter(n => n.kind !== "sub").map(n => n.address));
-    return terminalsBySpace({ mode, spaces: sp, terminals: terminals(), panes: ps, listed, commands: this.prober.commands, asks: this.prober.asks, home: home(),
+    return terminalsBySpace({ mode, spaces: sp, terminals: terminals(), panes: ps, listed, commands: this.prober.commands, hidden: this.prober.hidden, asks: this.prober.asks, watched, home: home(),
       titleOf: space => { const git = this.facts.gitOf(space, ps); return [spaceLabel(space), space.name, git?.name, git?.branch]; } });
   }
 
