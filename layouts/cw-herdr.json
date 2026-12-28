@@ -12,9 +12,17 @@
     "read_after": {
       "kind": "choice",
       "label": "Subagent read after",
-      "description": "How long a finished subagent’s journal stays on screen before it leaves Done.",
+      "description": "Seconds count while its journal is on screen.",
       "default": "5",
       "choices": [
+        {
+          "value": "finish",
+          "label": "Finish"
+        },
+        {
+          "value": "click",
+          "label": "Click"
+        },
         {
           "value": "3",
           "label": "3s"

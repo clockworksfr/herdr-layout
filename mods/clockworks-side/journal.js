@@ -4,6 +4,12 @@ import { readTranscript } from "./logic.js";
 import { familyOf } from "./rich.js";
 
 export const READ_AFTER = 5000; // a finished journal on screen this long is read
+// The option `read_after`: how long that is; "click": at once, a click on its row being enough;
+// "finish": from its end on, whether seen or not.
+export const readRule = option => ({
+  needed: option === "click" || option === "finish" ? 0 : Number(option) * 1000 || READ_AFTER,
+  onClick: option === "click", onFinish: option === "finish",
+});
 const MAX_ENTRIES = 150; // drawn at once
 const MAX_TEXT = 6000, MAX_RESULT = 24000; // characters of a message, of the final result
 const OUTPUT_LINES = 4, OUTPUT_CHARS = 400; // of a tool's output

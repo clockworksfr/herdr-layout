@@ -131,6 +131,7 @@ export const props = () => ({ part, overlay: "o1", ...(part === "journal" && { t
 export const layout = () => ({ id: "root", children: [{ id: "sidebar", size: { px: width } }] });
 export const layoutOptions = () => ({
   activity_line: name !== "plain", helpers: name === "folded" ? "folded" : "show", space_marks: name.endsWith("letters") ? "letter" : "color", sidebar_button: "rail", update_notice: name !== "update-off",
+  read_after: { "read-click": "click", "read-finish": "finish", "journal-finish": "finish" }[name] ?? "5",
   terminals: name === "terminals-running" ? "running" : name === "terminals-off" || !name.includes("terminals") ? "off" : "all",
 });
 export const spaces = () => list;

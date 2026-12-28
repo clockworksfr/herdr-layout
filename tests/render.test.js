@@ -203,6 +203,30 @@ test("a read subagent leaves the counter and the filter, not the tree", async ()
   assert.equal(byId(draw(), "row-t1:a5555555555555555"), undefined);
 });
 
+test("read on click: a finished one at once, not one still at work", async () => {
+  const { fixture, draw, calls } = await show("read-click:list"), done = "t1:a5555555555555555";
+  assert.equal(texts(byId(draw(), "count-done"))[0], "2");
+  byId(draw(), "row-t1:a1111111111111111").on.on_click({}, cx);
+  assert.equal(fixture.shared("clockworks.read"), undefined);
+  byId(draw(), `row-${done}`).on.on_click({}, cx);
+  assert.deepEqual(Object.keys(fixture.shared("clockworks.read")), [done]);
+  assert.ok(calls.some(([c]) => c === "pane.split"), "its journal opens all the same");
+  assert.equal(texts(byId(draw(), "count-done"))[0], "1");
+  const five = await show("full:list");
+  byId(five.draw(), `row-${done}`).on.on_click({}, cx);
+  assert.equal(five.fixture.shared("clockworks.read"), undefined, "by default a click isn't enough");
+});
+
+test("read when it finishes: never stands out, stays in the tree", async () => {
+  const { fixture, draw } = await show("read-finish:list"), el = draw();
+  assert.equal(texts(byId(el, "count-done"))[0], "1", "the agent only");
+  const row = byId(el, "row-t1:a5555555555555555");
+  assert.equal(row.set.opacity, 0.65);
+  assert.doesNotMatch(said(row), /Done/);
+  assert.equal(fixture.shared("clockworks.read"), undefined);
+  assert.match(said((await show("journal-finish:journal")).draw()), /Done, read/);
+});
+
 test("counters: two lines of two where four labels don't fit", async () => {
   const lines = async scenario => { const bar = walk((await show(scenario)).draw()).find(e => e.kind === "v" && ids(e, "count-").length === 4 && e.set.pb === 10); return bar.kids.map(k => ids(k, "count-").length); };
   assert.deepEqual(await lines("full:list"), [4]);

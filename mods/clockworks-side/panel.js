@@ -4,7 +4,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { appHome, exec, focused, home, layoutOptions, panes, props, run, setShared, settings, shared, spaces, terminals, window } from "herdr";
-import { READ_AFTER, dwell, readJournal } from "./journal.js";
+import { dwell, readJournal, readRule } from "./journal.js";
 import { STATES, agentState, duration, isSubagentId, splitRecords, subKey } from "./logic.js";
 import { dress, wordsOf } from "./rich.js";
 import { icon } from "./menus.js";
@@ -27,6 +27,8 @@ const STYLES = t => ({
 });
 const FAMILY = t => ({ read: t.ansi4, edit: t.ansi5, run: t.ansi3, web: t.ansi6, agent: t.accent });
 const mono = () => settings().font_family ?? "JetBrains Mono";
+
+export const markRead = (key, now) => setShared(READ, { ...(shared(READ) ?? {}), [key]: now });
 
 const panelIn = (all, tab) => all.find(p => p.mod === MOD && p.tab === tab);
 
@@ -97,11 +99,11 @@ export class JournalPanel {
   // Finished, on screen in the window in front, long enough: read, for the sidebar too.
   reading(now) {
     const done = this.data?.stamp && this.state() === "done" && window()?.active;
-    const needed = Number(layoutOptions().read_after) * 1000 || READ_AFTER;
+    const { needed } = readRule(layoutOptions().read_after);
     this.wait = dwell(this.wait, done ? `${this.id} ${this.data.stamp}` : null, now, needed);
     if (!this.wait?.read || this.marked === this.wait.what) return;
     this.marked = this.wait.what;
-    setShared(READ, { ...(shared(READ) ?? {}), [subKey(this.sub().address, this.id)]: now });
+    markRead(subKey(this.sub().address, this.id), now);
   }
 
   // Just opened: the keyboard goes back to the terminal it was opened from, once.
@@ -263,7 +265,7 @@ export class JournalPanel {
 
   render(t) {
     const sub = this.sub(), { data } = this, state = this.state(), now = Date.now();
-    const read = shared(READ)?.[subKey(sub.address, sub.id)] && state === "done";
+    const read = state === "done" && Boolean(shared(READ)?.[subKey(sub.address, sub.id)] || readRule(layoutOptions().read_after).onFinish);
     const age = state === "mute" ? ` · ${duration(now - data.log.at)}` : "";
     const status = !data ? "" : data.missing ? "" : state ? `${STATES[state].label}${read ? ", read" : ""}${age}` : "Interrupted";
     const shown = state ?? "idle";

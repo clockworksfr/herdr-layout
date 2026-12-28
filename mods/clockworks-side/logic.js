@@ -265,7 +265,8 @@ export const newsOf = n => n.read ? "idle" : n.state;
 // memory above) and terminals started with `hc run` (they have a `parent`).
 // `logs`: key -> readTranscript's answer. A key is an address, or subKey(address, id).
 // `read`: key -> when a subagent's journal was read; a later finish makes it news again.
-export function buildTree({ spaces, agents, terminals, panes, subs, logs, read = {}, now }) {
+// `readAll`: every finished subagent counts as read.
+export function buildTree({ spaces, agents, terminals, panes, subs, logs, read = {}, readAll = false, now }) {
   const titles = agentTitles(agents, panes, spaces);
   const listed = new Map(agents.map(a => [a.address, a]));
   const byAddress = new Map(terminals.map(t => [t.address, t]));
@@ -291,7 +292,7 @@ export function buildTree({ spaces, agents, terminals, panes, subs, logs, read =
     const state = s.doneAt ? "done" : agentState({ status: s.state === "done" ? "working" : s.state, log, helpers, since: s.startedAt, now });
     return {
       kind: "sub", key, id: s.id, title: s.title, address: s.address, pane: owner.pane, space: owner.space, tab: owner.tab,
-      state, read: Boolean(s.doneAt) && read[key] >= s.doneAt, at: s.doneAt ?? (state === "mute" ? log.at : s.startedAt),
+      state, read: Boolean(s.doneAt) && (readAll || read[key] >= s.doneAt), at: s.doneAt ?? (state === "mute" ? log.at : s.startedAt),
       activity: activityOf({ state, log, helpers }), children,
     };
   };
@@ -325,6 +326,7 @@ export function buildTree({ spaces, agents, terminals, panes, subs, logs, read =
     return {
       kind, key: address, title, address, pane: agent?.pane ?? null, space: owner.space,
       state, at: state === "mute" ? log.at : since,
+      read: readAll && kind === "helper" && !agent && state === "done", // one with a row in Herdr is news there too
       msg: short(report?.msg, 90),
       activity: activityOf({ state, log, helpers, msg: report?.state && report.state !== status ? "" : report?.msg, tasks: splitRecords(t?.records).tasks }),
       program: agent?.program ?? t?.program ?? null, pinned: Boolean(agent?.pinned), focused: Boolean(agent?.focused), children,

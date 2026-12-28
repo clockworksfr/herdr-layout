@@ -9,7 +9,7 @@ One sidebar for the [Herdr](https://herdr.dev) desktop app: what needs you, then
 - **Counters** for each state: *Needs you*, *Working*, *Quiet*, *Done*. Click one to see only those.
 - Under them, **cards** for the agents waiting for an answer and those that finished, one click away.
 - **Groups of spaces**, with a name, one of 12 colors and one of 51 icons. Drag spaces and groups around; a line shows exactly where they will land.
-- **Subagents of Claude Code**, live, with what they are doing. Click one to read its journal beside its parent: instructions, tools, result. A finished one counts as read after 5 seconds on screen.
+- **Subagents of Claude Code**, live, with what they are doing. Click one to read its journal beside its parent: instructions, tools, result. A finished one counts as read after 5 seconds on screen; *Subagent read after*, in Settings > Look, can make it 3 or 10 seconds, a click on its row (*Click*), or the moment it finishes, so that it never stands out (*Finish*).
 - **Claude Code limits** (5 hours, 7 days) at the bottom, if you set them up.
 - **Terminals without an agent**, if you turn them on: dev servers, builds, logs and free shells, one click away.
 - A narrow **rail** when the sidebar is folded.

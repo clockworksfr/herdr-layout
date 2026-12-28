@@ -6,7 +6,8 @@ import {
   FILTERS, STATES, activeSpaces, buildTree, countStates, duration, filterTree, flatten, forYou, mostUrgent, newsOf, pruneRead,
 } from "./logic.js";
 import { arrange, colorOf, foldGroup, madeSince, putSpace, randomIcon } from "./groups.js";
-import { READ, openJournal } from "./panel.js";
+import { readRule } from "./journal.js";
+import { READ, markRead, openJournal } from "./panel.js";
 import { Prober } from "./probe.js";
 import { mostPressing, terminalsBySpace, terminalsMode } from "./shells.js";
 import { SidebarDrag } from "./drag.js";
@@ -91,7 +92,8 @@ export class SideList {
     const now = Date.now(), sp = spaces(), all = terminals();
     this.adopt(sp, now);
     const subs = this.prober.track(all, now);
-    const tree = buildTree({ spaces: sp, agents: agents(), terminals: all, panes: panes(), subs, logs: this.prober.logs, read: shared(READ) ?? {}, now });
+    const tree = buildTree({ spaces: sp, agents: agents(), terminals: all, panes: panes(), subs, logs: this.prober.logs, read: shared(READ) ?? {}, now,
+      readAll: readRule(layoutOptions().read_after).onFinish });
     this.active = activeSpaces(tree, this.active, now);
     const { loose, groups } = arrange(tree, currentGroups());
     // alt-up / alt-down follow the spaces from top to bottom.
@@ -129,6 +131,12 @@ export class SideList {
     const listed = new Set(tree.flatMap(r => r.all).filter(n => n.kind !== "sub").map(n => n.address));
     return terminalsBySpace({ mode, spaces: sp, terminals: terminals(), panes: ps, listed, commands: this.prober.commands, hidden: this.prober.hidden, asks: this.prober.asks, watched, home: home(),
       titleOf: space => { const git = this.facts.gitOf(space, ps); return [spaceLabel(space), space.name, git?.name, git?.branch]; } });
+  }
+
+  openSub(node) {
+    // One still at work isn't read: its journal will be, once finished on screen.
+    if (node.state === "done" && !node.read && readRule(layoutOptions().read_after).onClick) markRead(node.key, Date.now());
+    openJournal(node);
   }
 
   open(node) {
@@ -242,7 +250,7 @@ export class SideList {
         else if (this.hovered === node.key) this.hovered = null;
         cx.notify();
       })
-      .on_click(() => node.kind === "sub" ? openJournal(node) : this.open(node))
+      .on_click(() => node.kind === "sub" ? this.openSub(node) : this.open(node))
       .when(sub, el => el.child(branch()))
       .child(h_flex().flex_none().h(line).items_center().child(stateIcon(t, state, 13, color)))
       .child(v_flex().flex_1().min_w(0).child(first).when(Boolean(activity), el => el.child(second())));

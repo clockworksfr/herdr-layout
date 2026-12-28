@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dwell, readJournal } from "../mods/clockworks-side/journal.js";
+import { dwell, readJournal, readRule } from "../mods/clockworks-side/journal.js";
 import * as L from "../mods/clockworks-side/logic.js";
 
 let n = 0;
@@ -86,6 +86,13 @@ test("read: after the delay without a break", () => {
   assert.equal(look(every(0, 6000), t => t < 3000 ? "a 1" : "b 1").read, false, "another subagent");
   assert.equal(look([0, 250, 60000]).read, false, "asleep");
   assert.equal(dwell(dwell(null, "a", 0, 3000), "a", 2900, 3000).read, false);
+});
+
+test("the reading option", () => {
+  assert.deepEqual(["3", "10", undefined, "x"].map(o => readRule(o).needed), [3000, 10000, 5000, 5000]);
+  assert.deepEqual(readRule("click"), { needed: 0, onClick: true, onFinish: false });
+  assert.deepEqual(readRule("finish"), { needed: 0, onClick: false, onFinish: true });
+  assert.equal(dwell(null, "a", 0, 0).read, true, "at the first look");
 });
 
 test("read, then sent on again: news again once it finishes", () => {
