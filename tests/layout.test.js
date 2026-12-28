@@ -36,5 +36,5 @@ test("every picture the mod names exists", { skip: !existsSync(shippedPath) }, (
   const mod = new URL("../mods/clockworks-side/", import.meta.url), chrome = new URL("../mods/workspace-chrome/", `file://${shippedPath}`);
   const code = readdirSync(mod).filter(f => f.endsWith(".js")).map(f => readFileSync(new URL(f, mod), "utf8")).join("\n");
   for (const [, name] of code.matchAll(/mods\/workspace-chrome\/([a-z-]+)\.svg/g)) assert.ok(existsSync(new URL(`${name}.svg`, chrome)), name);
-  for (const state of ["ask", "run", "wait", "mute", "done", "idle"]) assert.ok(existsSync(new URL(`icons/${state}.svg`, mod)), state);
+  for (const state of ["ask", "mute", "done", "idle", "prompt", "cursor", "question"]) assert.ok(existsSync(new URL(`icons/${state}.svg`, mod)), state);
 });

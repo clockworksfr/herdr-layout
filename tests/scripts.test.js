@@ -43,6 +43,14 @@ test("the quota file written before quota.sh existed still reads", () => {
   assert.deepEqual([q.known, q.fiveHour.percent, q.sevenDay.percent], [true, 9, 9]);
 });
 
+test("asks.sh: silent about what it can't see", () => {
+  const run = (...args) => sh(`${root}/mods/clockworks-side/asks.sh`, args);
+  for (const args of [[], ["t1"], ["t1", "abc"], ["t1", "999999999"], ["t1", "1"], ["t1", "$(id)"]]) {
+    const r = run(...args);
+    assert.deepEqual([r.status, r.stdout, r.stderr], [0, "", ""], args.join(" "));
+  }
+});
+
 // macOS's stat, played by GNU's: `-c` refused, `-f` with its own letters.
 test("probe.sh and journal.sh read the same with macOS's stat", { skip: spawnSync("stat", ["-c", "%s", "/"]).status !== 0 }, t => {
   const home = temp(t), id = "a0123456789abcdef", bin = join(home, "bin"), log = join(home, ".claude/projects/-p/s1.jsonl");
@@ -113,6 +121,7 @@ test("update.sh: a clean clone, and everything that makes it stop", { skip: !REA
   for (const f of ["git", "ssh"]) chmodSync(join(bin, f), 0o755);
   as(origin);
   cpSync(root, dev, { recursive: true, filter: p => !/[\\/](\.git|node_modules|design|\.codegraph)$/.test(p) });
+  writeFileSync(join(dev, "mods/clockworks-side/VERSION"), "1.0.0\n"); // whatever this repository is at
   git(dir, "init", "-q", "--bare", "-b", "main", bare); git(dev, "init", "-q", "-b", "main"); git(dev, "add", "-A"); git(dev, "commit", "-qm", "1");
   git(dev, "push", "-q", bare, "main"); git(dir, "clone", "-q", bare, clone);
   for (const mod of ["sheet-tabs", "sheet-pane", "files", "changes", "workspace-chrome"]) mkdirSync(join(app, "mods", mod), { recursive: true });

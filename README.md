@@ -89,7 +89,23 @@ A new installation has none. Click *New group* under the list, or right-click a 
 - **Running only**: terminals where something other than the shell runs.
 - **All**: free shells too. Several in one space share a line, such as "3 shells", that opens on click.
 
-Each shows its pane's name if you gave it one, else its command, and its folder when it isn't the space's. Only the program and a known subcommand are shown (`npm run dev`, `docker compose logs`), never options, their values or other arguments: a command line may hold a password. They count in no counter and are hidden while one filters the list.
+Each shows its pane's name if you gave it one, else its command, and its folder when it isn't the space's. Only the program and a known subcommand are shown (`npm run dev`, `docker compose logs`), never options, their values or other arguments: a command line may hold a password.
+
+The prompt before the name says what the terminal is at:
+
+| Prompt | When |
+|---|---|
+| `>_`, the cursor blinking | a command is at work |
+| `>_` and a dot at the end of the line | a server or a log that stays up, told by its command (`npm run dev`, `docker compose up`, `tail`…) |
+| `>_` | a program that mostly waits for you is open: editor, pager, `ssh`, `htop`, database prompt… |
+| `>_`, muted | a free shell |
+| `>?`, blinking | it waits for your answer |
+
+A folded space or group shows the most pressing one beside its agents' state.
+
+**A terminal that waits for your answer** (`[Y/n]`, a password, a script's question) is in *Needs you* and has its card, like an agent. Linux only, on this computer, within about 4 seconds. The mod asks the system whether the program in front reads the keyboard, and reads the end of the screen only if a question is possible; the text is neither shown nor kept. Some questions can only be told from their usual wording (behind `sudo`, or in a full-screen menu): an unusual one is missed, and one you just answered may stay until something else is printed.
+
+Otherwise terminals count in no counter and are hidden while one filters the list.
 
 Other options (update notice, activity line, reading delay, gaps, marks…) are in Settings > Look.
 

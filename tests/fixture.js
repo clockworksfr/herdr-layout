@@ -79,11 +79,13 @@ if (name.includes("terminals")) {
   plain("sd", "sandbox", ["python3", "train.py", "--key", SECRET], { pane: false });
   plain("se", "scripts", null);
   plain("sf", "sandbox", ["claude"], { program: claude }); // an agent starting: no status yet
-  plain("sg", "notebook", ["cargo", "build"], { pane: false, parent: "t1" }); // a helper: under its agent, not here
+  if (!name.startsWith("cover")) plain("sg", "notebook", ["cargo", "build"], { pane: false, parent: "t1" }); // a helper: under its agent, not here
   plain("sh", "storage", zsh, { state: "exited" });
   plain("si", "storage", zsh, { labels: {}, pane: false }); // another app's
   if (name.endsWith("machines")) { plain("vps/s1", "vps/web", ["journalctl", "-f"]); plain("vps/s2", "vps/web", zsh, { pane: false }); }
 }
+// Since when a terminal waits for an answer.
+export const asking = /ask/.test(name) && name.includes("terminals") ? { s8: min(2) } : {};
 export const unfolded = name === "terminals-open" ? { notebook: true } : null;
 export const secret = SECRET;
 term("t3").report = { app: "claude-code", state: "blocked", msg: "wants to run “docker ps”" };
@@ -124,7 +126,7 @@ export const dragging = {
   "drag-out": held("space", "recipes", { kind: "out", after: false }, 770),
   "drag-group": held("group", "projects", { kind: "order", id: "homelab", after: false }, 700),
 }[name] ?? null;
-export const filter = { "filter-ask": "ask", "filter-run": "run", "filter-groups": "ask", "filter-terminals": "ask" }[name] ?? null;
+export const filter = { "filter-ask": "ask", "filter-run": "run", "filter-groups": "ask", "filter-terminals": "run", "filter-ask-terminals": "ask" }[name] ?? null;
 export const props = () => ({ part, overlay: "o1", ...(part === "journal" && { tab: "tab-notebook" }), ...menu });
 export const layout = () => ({ id: "root", children: [{ id: "sidebar", size: { px: width } }] });
 export const layoutOptions = () => ({
@@ -210,7 +212,7 @@ const shownSub = name === "journal-run" ? "a1111111111111111" : "a55555555555555
 const store = new Map([["layout", "cw-herdr"]]);
 // Four groups; a space nobody knows any more in one of them.
 if (/groups|quiet|drag|terminals|update/.test(name)) {
-  const folded = name === "groups-folded" || name === "drag-folded" || name === "filter-groups";
+  const folded = name === "groups-folded" || /^terminals.*-folded$/.test(name) || name === "drag-folded" || name === "filter-groups";
   const group = (id, title, color, icon, spaces) => ({ id, name: title, color, icon, folded, spaces });
   store.set("clockworks.groups", name === "groups-broken" ? { groups: [null, 3, { id: 4 }, { id: "ok", name: 5, color: "pink", spaces: "x" }] } : { version: 1, groups: [
     group("projects", "Projects", "ansi4", "globe", ["storefront", "recipes", "board", "cards", "closed-long-ago", ...(name === "groups-machines" ? ["vps/web"] : [])]),
@@ -237,7 +239,9 @@ export const closeOverlay = () => null;
 const machineList = { machines: name.endsWith("machines") && !name.startsWith("menu") ? [{ name: "vps", state: "connected", target: "vps" }, { name: "pi", state: "needs_login", target: "pi" }, { name: "old", state: "unreachable", why: 'a different core answers there ("x")', target: "old" }] : [] };
 export const fixtureMachines = machineList.machines;
 export const asked = [];
+export const answers = {}, screens = []; // asks.sh's, and the screens read
 export const hc = async args => {
+  if (args?.[0] === "read") { screens.push(args[1]); return { code: 0, stdout: JSON.stringify({ text: answers[args[1]] ?? "" }), stderr: "" }; }
   if (args?.[0] !== "get") return { code: 0, stdout: JSON.stringify(machineList), stderr: "" };
   asked.push(args[1]);
   return { code: 0, stdout: JSON.stringify({ foreground: { pid: 9, argv: ["node", "server.js", "--key", SECRET] } }), stderr: "" };
@@ -248,7 +252,7 @@ export const installed = "1.0.0";
 export const clone = { "update-window-clone": `${P}/herdr-layout`, "update-window-changes": `${P}/my work/it's here` }[name] ?? null;
 export const cloneCheck = { "update-window-clone": 0, "update-window-changes": 12 }[name] ?? 10;
 export const executed = [];
-export const exec = async (command, args) => args?.[1] === "--check" ? (executed.push([command, ...args]), { code: cloneCheck, stdout: "", stderr: "" }) : ({ code: 1, stdout: "", stderr: "not a git repository" });
+export const exec = async (command, args) => args?.[0]?.endsWith("/asks.sh") ? { code: 0, stdout: answers.asks ?? "", stderr: "" } : args?.[1] === "--check" ? (executed.push([command, ...args]), { code: cloneCheck, stdout: "", stderr: "" }) : ({ code: 1, stdout: "", stderr: "not a git repository" });
 export const watchFolder = () => Object.assign(new Promise(() => {}), { cancel() {} });
 export const quotaText = name === "noquota" ? null : JSON.stringify({
   version: 1, updated_at: Math.floor(min(1) / 1000),

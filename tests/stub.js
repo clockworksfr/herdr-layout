@@ -66,6 +66,7 @@ export async function load(scenario) {
   if (view.list) {
     view.list.prober.logs = fixture.logs;
     view.list.prober.subs = fixture.memory;
+    view.list.prober.asks = fixture.asking;
     view.list.facts.machines = fixture.fixtureMachines;
   }
   return { view, fixture };
@@ -93,13 +94,13 @@ const CSS = {
   size_full: () => "width:100%;height:100%", w_full: () => "width:100%", truncate: () => "overflow:hidden;text-overflow:ellipsis;white-space:nowrap",
   whitespace_nowrap: () => "white-space:nowrap", overflow_hidden: () => "overflow:hidden", overflow_y_scrollbar: () => "overflow-y:auto",
   shadow_lg: () => "box-shadow:0 8px 24px #000a", border_dashed: () => "border-style:dashed", font_medium: () => "font-weight:500", font_semibold: () => "font-weight:600", font_bold: () => "font-weight:700", opacity: v => `opacity:${v}`,
-  gap_x: v => `column-gap:${px(v)}`, max_w_full: () => "max-width:100%", border_b: v => `border-bottom:${px(v)} solid`, font_family: v => `font-family:'${v}',monospace`, flex_wrap: () => "flex-wrap:wrap", relative: () => "position:relative", absolute: () => "position:absolute", top: v => `top:${px(v)}`, bottom: v => `bottom:${px(v)}`, left: v => `left:${px(v)}`, right: v => `right:${px(v)}`,
+  gap_x: v => `column-gap:${px(v)}`, max_w_full: () => "max-width:100%", border_b: v => `border-bottom:${px(v)} solid`, font_family: v => `font-family:'${v}','Noto Sans Mono',monospace`, flex_wrap: () => "flex-wrap:wrap", relative: () => "position:relative", absolute: () => "position:absolute", top: v => `top:${px(v)}`, bottom: v => `bottom:${px(v)}`, left: v => `left:${px(v)}`, right: v => `right:${px(v)}`,
 };
 export function html(el, icons) {
   if (!(el instanceof El)) return el == null ? "" : String(el).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const flow = { h: "display:flex;", v: "display:flex;flex-direction:column;" }[el.kind] ?? "";
   const style = flow + Object.entries(el.set).map(([k, v]) => CSS[k]?.(v)).filter(Boolean).join(";");
-  if (el.kind !== "svg") return `<div style="${style}">${el.kids.map(k => html(k, icons)).join("")}</div>`;
+  if (el.kind !== "svg") return `<div style="${style}">${[el.set.frames].flat().at(-1) ?? ""}${el.kids.map(k => html(k, icons)).join("")}</div>`;
   // Tinted by shape, as the app does: the picture is only a mask.
   const uri = `data:image/svg+xml;base64,${readFileSync(icons(el.src)).toString("base64")}`;
   return `<div style="${style};background:currentColor;-webkit-mask:url('${uri}') center/contain no-repeat"></div>`;

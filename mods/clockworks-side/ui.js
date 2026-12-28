@@ -1,6 +1,7 @@
 // Small drawing parts shared by the list and the footer.
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
+import { settings } from "herdr";
 import { STATES } from "./logic.js";
 import { icon } from "./menus.js";
 
@@ -11,8 +12,26 @@ export const stateColor = (t, state) => ({
 })[state] ?? t.muted;
 
 export function stateIcon(t, state, size, color = stateColor(t, state)) {
-  const el = svg(`mods/clockworks-side/icons/${STATES[state].icon}.svg`).size(size).flex_none().text_color(color);
-  return state === "run" ? el.spin(1100) : el;
+  const { icon: glyph, frames, every } = STATES[state];
+  const box = h_flex().size(size).flex_none().items_center().justify_center();
+  // At work: characters, like a tool in a terminal. They may be wider than the box.
+  if (frames) return box.child(div().flex_none().whitespace_nowrap().font_family(mono()).text_size(state === "run" ? size : size * 0.6)
+    .line_height(`${size}px`).text_color(color).frames(frames, every));
+  const el = svg(own(glyph)).size(size).flex_none().text_color(color);
+  return state === "ask" ? box.loop("opacity", { from: 1, to: 0.45, period: 1800 }).child(el) : el;
+}
+
+export const mono = () => settings().font_family ?? "JetBrains Mono";
+const own = name => `mods/clockworks-side/icons/${name}.svg`;
+
+// A terminal without an agent: a prompt. Its cursor blinks while a command works ("task"); "ask":
+// a question mark instead. "server", "open" and "free" stand still.
+export function promptIcon(t, kind, size = 14) {
+  const color = { ask: t.blocked, free: t.dim }[kind] ?? t.ansi6;
+  const part = name => svg(own(name)).size(size).text_color(color);
+  const end = div().absolute().left(0).top(0).size(size).child(part(kind === "ask" ? "question" : "cursor"));
+  return div().relative().flex_none().size(size).child(part("prompt"))
+    .child(kind === "ask" || kind === "task" ? end.loop("opacity", { from: 1, to: 0, period: 900 }) : end);
 }
 
 export const chevron = (t, open) => svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.muted);

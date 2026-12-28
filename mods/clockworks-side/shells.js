@@ -98,6 +98,50 @@ export function commandLabel(argv, depth = 0) {
 export const isFreeShell = argv => Array.isArray(argv) && argv.length > 0 && SHELLS.has(program(String(argv[0])))
   && argv.slice(1).every(a => /^(?:-[il]+|--login|--interactive)$/.test(a));
 
+// Programs that mostly wait for the person: open, but not at work.
+const INTERACTIVE = new Set(["vim", "nvim", "vi", "view", "nano", "hx", "helix", "emacs", "micro", "less", "more", "man", "most",
+  "ssh", "mosh", "tmux", "screen", "zellij", "top", "htop", "btop", "nvtop", "lazygit", "lazydocker", "tig", "k9s", "fzf",
+  "ranger", "yazi", "nnn", "lf", "mc", "psql", "mysql", "mariadb", "sqlite3", "redis-cli", "mongosh", "ipython", "irb"]);
+
+// Those that stay up: nothing to wait for. Read from the label only.
+const SERVERS = [
+  /^(?:npm|pnpm|yarn|bun|deno|turbo|nx|just|make|task|composer)(?: (?:run|run-script|task))? (?:dev|start|serve|watch|preview|storybook)(?:[:.-][\w:.-]*)?$/,
+  /^(?:docker|podman)[ -]compose (?:up|logs|watch)$/, /^(?:vite|next|astro|nuxt|wrangler|vercel)(?: (?:dev|start|serve|preview))?$/,
+  /^(?:ng|jekyll|hugo|artisan|php artisan) (?:serve|server)$/, /^rails (?:s|server)$/, /^flask run$/, /manage\.py runserver$/, /^cargo watch$/, /^kubectl port-forward$/,
+  /^python[\d.]* (?:http\.server|uvicorn|gunicorn)$/, /^(?:nodemon|uvicorn|gunicorn|caddy|nginx|http-server|serve|webpack-dev-server|tail|journalctl|watch)\b/,
+  /^(?:node|nodejs|bun|deno|tsx|ts-node|python[\d.]*|ruby|php) (?:server|serve|watch)\.\w+$/,
+];
+export const isServer = label => SERVERS.some(r => r.test(label));
+
+// ----------------------------------------------------------- questions
+// The end of a screen is read to tell a question, then forgotten: it is never shown nor kept.
+
+const ANSWER = "(?:\\p{L}|yes|no|oui|non|ja|nein|s[i\\u00ed]|\\[?fingerprint\\]?)";
+const CHOICE = new RegExp(`[\\[(<]\\s?${ANSWER}(?:\\s?[/|]\\s?${ANSWER})+\\s?[\\])>]\\s?[?:]?$`, "iu"); // "[Y/n]", "(yes/no)?"
+const KEY = /\b(?:press|hit) \W?(?:enter|return|any key)\W?(?: to (?:continue|proceed|exit|quit|close|confirm))?\W*$/i;
+const PICKED = /^\s*(?:│\s*)?[❯●◉›]\s/, ASKED = /^\s*[?◆]\s/;
+
+// `how`: what asks.sh said. Only a program seen reading may ask in any words.
+export function isQuestion(how, screen) {
+  if (how === "busy" || !how) return false;
+  const lines = String(screen ?? "").slice(-4000).split("\n").map(l => l.slice(-300).trimEnd()).filter(l => l.trim());
+  const last = lines.at(-1) ?? "";
+  if (how === "secret") return last.endsWith(":");
+  if (CHOICE.test(last) || KEY.test(last) || /^\s*==>$/.test(last)) return true;
+  if (how === "read") return /[?:\u203a\u00bb\]]$/.test(last);
+  // A menu drawn by the program: its question, and the line it is on.
+  const end = lines.slice(-14), asked = end.findLastIndex(l => ASKED.test(l));
+  return asked >= 0 && (/[?:\u203a\u00bb\u2026]$/.test(last) && asked === end.length - 1 || end.slice(asked + 1).some(l => PICKED.test(l)));
+}
+
+// Something is being done: a build, a script, a server. `label`: from commandLabel, else the program's name.
+export function isAtWork(label, argv) {
+  const name = label.split(" ")[0].replace(/^(python|ruby|perl|php)[\d.]+$/, "$1");
+  if (INTERACTIVE.has(name)) return false;
+  // An interpreter without a file is a prompt.
+  return !(argv?.length === 1 && !/\s/.test(argv[0].trim()) && INTERPRETERS.has(name));
+}
+
 // ----------------------------------------------------------------- list
 
 // Under `folder`: what follows it. Elsewhere: the folder's own name. Same place: nothing.
@@ -109,8 +153,8 @@ export function folderLabel(cwd, folder, home) {
 }
 
 // Map of space id -> { running, free }. `listed`: the addresses the tree already shows.
-// `titleOf`: what a space's title already says. `commands`: address -> { program, label }, for those whose command had to be asked for.
-export function terminalsBySpace({ mode, spaces, terminals, panes, listed, commands = {}, home = "", titleOf = s => [s.name] }) {
+// `asks`: address -> since when it waits for an answer. `titleOf`: what a space's title already says. `commands`: address -> { program, label }, for those whose command had to be asked for.
+export function terminalsBySpace({ mode, spaces, terminals, panes, listed, commands = {}, asks = {}, home = "", titleOf = s => [s.name] }) {
   const found = new Map();
   if (mode === "off") return found;
   const byTab = new Map(spaces.flatMap(s => (s.tabs ?? []).map(tab => [tab.id, s])));
@@ -146,10 +190,13 @@ export function terminalsBySpace({ mode, spaces, terminals, panes, listed, comma
     const process = program(String(p?.name ?? "").split(/\s+/)[0]);
     const label = free ? process || "shell" : p?.agent ? p.name
       : (argv?.length ? commandLabel(argv) : known?.program === p?.name && known?.label) || process || "process";
-    const cwd = pane?.cwd ?? t.cwd ?? null;
+    const cwd = pane?.cwd ?? t.cwd ?? null, busy = !free && !p?.agent && isAtWork(label, argv);
+    // A remote shell may ask too.
+    const watched = !machine && (busy || !free && /^(?:ssh|mosh)\b/.test(label)), since = watched ? asks[t.address] ?? null : null;
     if (!found.has(space.id)) found.set(space.id, { running: [], free: [] });
     found.get(space.id)[free ? "free" : "running"].push({
       address: t.address, pane: pane?.pane ?? null, focused: Boolean(pane?.focused), title: own || label, label, named: Boolean(own), free, cwd,
+      kind: since ? "ask" : free ? "free" : !busy ? "open" : isServer(label) ? "server" : "task", at: since, watched,
       folder: folderOf(space, t.address, cwd), machine: machine && !space.machine ? machine.slice(0, -1) : "",
       program: p?.name ?? null, ask: !free && !p?.agent && !argv?.length,
     });
@@ -158,3 +205,6 @@ export function terminalsBySpace({ mode, spaces, terminals, panes, listed, comma
   for (const entry of found.values()) { entry.running.sort(order); entry.free.sort(order); }
   return found;
 }
+
+// What a folded space or group says of its terminals: the most pressing of "ask", "task", "server".
+export const mostPressing = entries => ["ask", "task", "server"].find(kind => entries.some(e => e?.running.some(n => n.kind === kind))) ?? null;

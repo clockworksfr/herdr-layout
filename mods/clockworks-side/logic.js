@@ -11,8 +11,8 @@ export const STATES = {
   ask: { label: "Needs you", icon: "ask", urgency: 6 },
   mute: { label: "Quiet", icon: "mute", urgency: 5 },
   done: { label: "Done", icon: "done", urgency: 4 },
-  run: { label: "Working", icon: "run", urgency: 3 },
-  wait: { label: "Waiting on subagents", icon: "wait", urgency: 2 },
+  run: { label: "Working", frames: [..."⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"], every: 90, urgency: 3 },
+  wait: { label: "Waiting on subagents", frames: ["•\u00a0\u00a0", "••\u00a0", "•••"], every: 450, urgency: 2 },
   idle: { label: "Idle", icon: "idle", urgency: 1 },
 };
 export const FILTERS = [
@@ -366,21 +366,23 @@ export function countStates(tree) {
   return Object.fromEntries(FILTERS.map(f => [f.id, all.filter(n => !n.read && f.states.includes(n.state)).length]));
 }
 
-// Only what matches, with the agents above it so a subagent keeps its place.
-export function filterTree(tree, id) {
+// Only what matches, with the agents above it so a subagent keeps its place. `kept`: ids of the
+// spaces that stay without an agent, for a terminal.
+export function filterTree(tree, id, kept = new Set()) {
   const states = FILTERS.find(f => f.id === id)?.states;
   if (!states) return tree;
   const keep = nodes => nodes.map(n => ({ ...n, children: keep(n.children) }))
     .filter(n => (!n.read && states.includes(n.state)) || n.children.length);
-  return tree.map(r => ({ ...r, agents: keep(r.agents) })).filter(r => r.agents.length);
+  return tree.map(r => ({ ...r, agents: keep(r.agents) })).filter(r => r.agents.length || kept.has(r.space.id));
 }
 
 // "For you": who waits for an answer (the longest first), then agents finished and unread (the
-// latest first). A finished subagent reports to its parent, so it isn't here.
-export function forYou(tree) {
+// latest first). A finished subagent reports to its parent, so it isn't here. `shells`: terminals
+// without an agent that wait for an answer.
+export function forYou(tree, shells = []) {
   const all = tree.flatMap(r => r.all.map(n => ({ ...n, spaceName: r.space.name })));
   return {
-    asks: all.filter(n => n.state === "ask").sort((a, b) => (a.at ?? 0) - (b.at ?? 0)),
+    asks: [...all.filter(n => n.state === "ask"), ...shells].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)),
     dones: all.filter(n => n.state === "done" && n.kind === "agent").sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
   };
 }

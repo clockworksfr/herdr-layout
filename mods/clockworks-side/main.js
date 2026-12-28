@@ -118,7 +118,7 @@ export default class ClockWorksSide extends View {
       .child(row(windows[1], h_flex().w(76).flex_none().justify_end().gap(4).children(this.buttons(t, false))));
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     if (this.menu) return this.menu.render(t);
     if (this.panel) return this.panel.render(t);
@@ -126,6 +126,6 @@ export default class ClockWorksSide extends View {
     const width = node?.size?.px ?? DEFAULT_SIDEBAR_WIDTH, narrow = !expanded(width);
     if (this.part === "top") { rememberWidth(root, node); return this.top(t, narrow, width); }
     if (this.part === "foot") return this.footer(t, narrow);
-    return narrow ? this.list.rail(t) : this.list.render(t, width);
+    return narrow ? this.list.rail(t) : this.list.render(t, width, cx);
   }
 }

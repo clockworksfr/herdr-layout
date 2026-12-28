@@ -1,7 +1,7 @@
 // Terminals without an agent: safe names, which ones are listed, what the person sees.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { commandLabel, folderLabel, isFreeShell, terminalsBySpace, terminalsMode } from "../mods/clockworks-side/shells.js";
+import { commandLabel, folderLabel, isAtWork, isFreeShell, isQuestion, isServer, terminalsBySpace, terminalsMode } from "../mods/clockworks-side/shells.js";
 import { byId, cx, ids, load, texts, walk } from "./stub.js";
 
 globalThis.localStorage = (() => { let m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), clear: () => m.clear() }; })();
@@ -58,6 +58,88 @@ test("a terminal becomes an agent and back: always one row, in one place", () =>
   assert.deepEqual(at(sh, null), [[], ["zsh"]], "no command given");
   assert.deepEqual(at({ name: "node --token x", shell: false }, null), [["node"], []]);
   assert.deepEqual(at(null, null), [[], ["shell"]]);
+});
+
+test("at work: commands, not what waits for the person", () => {
+  const busy = argv => isAtWork(commandLabel(argv), argv);
+  for (const argv of [["yay", "-Syu"], ["sudo", "pacman", "-Syu"], ["bash", "x.sh"], ["zsh", "-c", "sleep 9"], ["python3", "train.py"], ["npm run dev"], ["make"]]) assert.ok(busy(argv), argv.join(" "));
+  for (const argv of [["vim", "a.md"], ["sudo", "nano", "/etc/fstab"], ["less"], ["ssh", "vps"], ["htop"], ["python3"], ["node"]]) assert.ok(!busy(argv), argv.join(" "));
+  assert.ok(isAtWork("yay", undefined) && !isAtWork("htop", undefined), "only the program is known");
+});
+
+const marked = (el, id) => walk(byId(el, id)).map(e => e.src).filter(Boolean).map(src => src.match(/(\w+)\.svg/)[1]);
+const blinks = (el, id) => walk(byId(el, id)).some(e => e.set.loop);
+
+test("a prompt: its cursor blinks at work, a dot for a server, still for the rest", async () => {
+  const { fixture, draw } = await show("terminals-all:list"), el = draw();
+  for (const id of ["s8", "sa", "sd", "se"]) assert.ok(blinks(el, `term-${id}`) && !byId(el, `server-${id}`), id);
+  for (const id of ["s1", "s5", "s6"]) assert.ok(!blinks(el, `term-${id}`) && byId(el, `server-${id}`), id);
+  for (const id of ["s7", "s9", "sb", "sf"]) assert.ok(!blinks(el, `term-${id}`) && !byId(el, `server-${id}`), id);
+  assert.equal(ids(el, "space-terms-").length, 0, "open: the lines say it");
+  localStorage.setItem("spaces.active", JSON.stringify(Object.fromEntries(fixture.spaces().map(s => [s.id, false]))));
+  const folded = draw();
+  assert.ok(blinks(folded, "space-terms-board") && !blinks(folded, "space-terms-notebook"));
+  assert.ok(!byId(folded, "space-terms-veggies"), "a free shell isn't work");
+});
+
+test("a folded group says what its terminals are at", async () => {
+  const el = (await show("terminals-folded:list")).draw();
+  assert.deepEqual(ids(el, "group-terms-").sort(), ["group-terms-homelab", "group-terms-labs", "group-terms-projects"], "Garden has a free shell only");
+  const ask = (await show("terminals-ask-folded:list")).draw();
+  assert.deepEqual(marked(ask, "group-terms-projects"), ["prompt", "question"]);
+});
+
+test("servers, told by their command", () => {
+  for (const l of ["npm run dev", "pnpm dev:web", "yarn start", "vite", "next dev", "docker compose up", "python3 http.server", "python manage.py runserver", "node server.js", "tail app.log", "php artisan serve"]) assert.ok(isServer(l), l);
+  for (const l of ["npm run build", "npm test", "vite build", "docker compose build", "yay", "make", "python3 train.py", "cargo build", "next build"]) assert.ok(!isServer(l), l);
+});
+
+test("a question on screen, or not", () => {
+  const read = ["Name of the project:", ":: Install? [Y/n]", "Overwrite x?", "==>", "[sudo] password for me:"];
+  for (const s of read) assert.ok(isQuestion("read", `building\n${s}\n\n`), s);
+  for (const s of ["", "building", "loaded 3 modules", "mysql>", "(gdb)"]) assert.ok(!isQuestion("read", s), s);
+  for (const s of [":: Proc\u00e9der ? [O/n]", "Continue? (y/N)", "Are you sure (yes/no/[fingerprint])?", "Proceed [y/N]:", "Press Enter to continue...", "Press any key", "? Project name: \u203a",
+    "? Pick one\n\u276f React\n  Vue", "\u25c6 Pick one\n\u2502 \u25cf Yes\n\u2502 \u25cb No\n\u2514"]) assert.ok(isQuestion("unsure", s), s);
+  for (const s of ["Compiling (1/2)", "press h + enter to show help", "Name:", "done [src/lib]", "\u2714 Project name: x", "Press Enter to trigger a test run.", "\u276f", "Proceed? [Y/n] y\nresolving"]) assert.ok(!isQuestion("unsure", s), s);
+  assert.ok(isQuestion("secret", "[sudo] Mot de passe :") && !isQuestion("secret", "working"));
+  for (const how of ["busy", undefined, "x\u0000"]) assert.ok(how === "x\u0000" || !isQuestion(how, "Sure? [Y/n]"));
+  const t0 = performance.now();
+  for (const c of ["(y/", "press ", "[y/n", "? ", " "]) isQuestion("unsure", c.repeat(100000));
+  assert.ok(performance.now() - t0 < 200, "hostile text: fast");
+});
+
+test("a terminal that waits: like an agent that does", async () => {
+  const { view, draw, calls } = await show("terminals-ask:list"), el = draw(), plain = (await show("terminals-all:list")).draw();
+  assert.equal(said1(el, "term-s8"), "make import | Needs you \u00b7 2m");
+  assert.deepEqual(marked(el, "term-s8"), ["prompt", "question"]);
+  const n = e => Number(texts(byId(e, "count-ask"))[0]);
+  assert.equal(n(el), n(plain) + 1);
+  byId(el, "ask-open-term-s8").on.on_click({}, cx);
+  assert.deepEqual(calls().at(-1), ["pane.focus", { pane: "p-s8" }]);
+  view.list.filter = "ask";
+  assert.deepEqual(ids(draw(), "term-"), ["term-s8"], "the counter keeps it, and only it");
+  view.list.filter = "run";
+  assert.equal(ids(draw(), "term-").length, 0);
+  const rail = (await show("terminals-ask-rail:list")).draw();
+  assert.deepEqual(marked(rail, "rail-board").slice(-2), ["prompt", "question"]);
+});
+
+test("the screen is read only when a question is possible, and never kept", async () => {
+  const { view, fixture, draw } = await show("terminals-all:list"), { prober } = view.list;
+  draw();
+  assert.ok(prober.watched.includes("s8") && !prober.watched.includes("s7") && !prober.watched.includes("s9"));
+  Object.assign(fixture.answers, { asks: "s8 read\nsa busy\nsd unsure\n", s8: `token ${fixture.secret}\nSure?`, sd: "training" });
+  assert.equal(await prober.refresh(), true);
+  assert.deepEqual(fixture.screens.sort(), ["s8", "sd"], "not the busy one");
+  assert.deepEqual(Object.keys(prober.asks), ["s8"]);
+  const since = prober.asks.s8;
+  await prober.refresh();
+  assert.equal(prober.asks.s8, since, "the time doesn't restart");
+  assert.ok(!JSON.stringify([prober.asks, prober.signature()]).includes(fixture.secret));
+  fixture.answers.asks = "s8 busy\n";
+  await prober.refresh();
+  assert.deepEqual(prober.asks, {});
+  fixture.asked.length = 0; // the next tests share this world
 });
 
 test("off: nothing, and nothing asked", async () => {
