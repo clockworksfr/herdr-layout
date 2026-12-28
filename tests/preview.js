@@ -1,0 +1,29 @@
+// An approximate picture of the sidebar for a look without the app: node tests/preview.js <out.html> <appHome>
+// With "cover" after them: only the bar and the journal, as in preview.png.
+// The colors, sizes and texts are the mod's; the layout engine is a browser's, not GPUI's.
+import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { html, load } from "./stub.js";
+
+const [out, app, cover] = process.argv.slice(2);
+const icons = src => src.startsWith("mods/clockworks-side/") ? fileURLToPath(new URL(`../${src}`, import.meta.url)) : `${app}/${src}`;
+const bars = cover ? [["groups", 330]] : [["groups", 360], ["groups-folded", 360], ["filter-groups", 360], ["groups-rail", 60], ["quiet", 330], ["quiet-narrow", 200], ["quiet-rail", 60], ["drag-space", 330], ["drag-folded", 330], ["drag-into", 330], ["drag-out", 330], ["drag-group", 330], ["full", 330], ["plain", 330], ["many", 330], ["machines", 330], ["resting", 330], ["read", 330], ["rail", 60]];
+let body = "";
+for (const [name, width] of bars) {
+  const part = async p => {
+    const { view, fixture } = await load(`${name}:${p}`);
+    if (view.list) view.list.filter = fixture.filter;
+    if (view.list?.drag && fixture.dragging) Object.assign(view.list.drag, fixture.dragging);
+    return html(view.render(), icons);
+  };
+  body += `<aside style="width:${width}px"><div style="height:46px;flex:none">${await part("top")}</div><div style="flex:1;min-height:0">${await part("list")}</div><div style="height:68px;flex:none">${await part("foot")}</div></aside>`;
+}
+for (const [name, width] of cover ? [] : [["groups-edit", 520], ["groups-new", 520], ["groups-menu-group", 240], ["groups-menu-color", 240], ["groups-menu-icon", 240], ["groups-menu-head", 240]]) {
+  const { view, fixture } = await load(name);
+  if (fixture.menuPart) view.menu.toggle(fixture.menuPart);
+  body += `<aside style="width:${width}px;height:auto;align-self:flex-start;background:#25272b">${html(view.render(), icons)}</aside>`;
+}
+for (const name of cover ? ["journal-rich"] : ["journal-rich", "journal", "journal-run"]) {
+  body += `<aside style="width:520px;background:#17191d;${name === "journal-rich" ? "height:auto;align-self:flex-start" : ""}">${html((await load(`${name}:journal`)).view.render(), icons)}</aside>`;
+}
+writeFileSync(out, `<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#000;display:flex;gap:20px;font-family:Geist,sans-serif;color:#eeeeef;white-space:pre-wrap;height:940px}aside{background:#101114;display:flex;flex-direction:column;height:940px;flex:none}::-webkit-scrollbar{width:0}</style>${body}`);

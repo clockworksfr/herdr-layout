@@ -1,0 +1,40 @@
+ClockWorks layout for Herdr, and its mod clockworks-side
+Copyright 2026 ClockWorks
+
+Derived from the "sheet-side" mod shipped with the Herdr app
+(https://github.com/herdrdev/herdr-app), licensed under the Apache License,
+Version 2.0 (see LICENSE). Changes:
+- spaces.js: the space list was rewritten; git facts, colors, machines and
+  reconnection are kept, automatic reordering of worktree spaces is removed;
+  dragging moved to drag.js.
+- menus.js, sidebar.js: labels in French, wider defaults, menus for groups.
+- logic.js: agent titles follow the shipped rules; the rest is new.
+- main.js, list.js, ui.js, probe.js, probe.sh, journal.js, journal.sh, quota.sh, panel.js,
+  groups.js, editor.js, drag.js, rich.js, icons/: new (some pictures: see below).
+
+layouts/clockworks.json is derived from Herdr's "main" layout, same license.
+
+Reading Claude Code's subagents from the terminals' `records` field was learned
+from the community mods agents-plus (jbped) and agents-tree (h0ru5). No code of
+theirs is included.
+
+In icons/groups/, these pictures come from Lucide 0.511.0 (https://lucide.dev), with their
+stroke set to black: atom, bell, bot, branch, brain, bug, camera, car, card, cart, cloud,
+coffee, coins, cpu, database, dice, disk, film, heart, key, lamp, microscope, mountain,
+network, palette, paw, pen, plane, shield, star, sun, terminal, tree, trophy, wifi.
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
