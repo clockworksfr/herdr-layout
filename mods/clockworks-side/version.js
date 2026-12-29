@@ -2,6 +2,15 @@
 
 export const VERSION_URL = "https://raw.githubusercontent.com/clockworksfr/herdr-layout/main/mods/clockworks-side/VERSION";
 const HOUR = 3600000;
+
+// settings.json with the "Check for updates now" switch back off, and not a character more changed.
+// Null when it isn't on.
+export function switchedOff(text) {
+  if (typeof text !== "string") return null;
+  const off = text.replace(/("check_updates"\s*:\s*)true\b/g, "$1false");
+  return off === text ? null : off;
+}
+
 export const DAY = 24 * HOUR;
 export const LONGEST = 32; // characters: a version needs 14 at most
 

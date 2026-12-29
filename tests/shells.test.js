@@ -183,6 +183,12 @@ test("all: free shells together, opened by a click that is remembered", async ()
   assert.equal(JSON.parse(localStorage.getItem("shells.open")).notebook, true);
 });
 
+test("free shells each on their line, when they aren't grouped", async () => {
+  const el = (await show("terminals-apart:list")).draw();
+  assert.equal(ids(el, "terms-").length, 0);
+  assert.ok(["term-s2", "term-s3", "term-s4"].every(id => byId(el, id)));
+});
+
 test("a click goes to the pane, or peeks without one", async () => {
   const { draw, calls } = await show("terminals-all:list");
   byId(draw(), "term-s1").on.on_click({}, cx);

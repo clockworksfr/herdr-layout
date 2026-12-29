@@ -113,7 +113,7 @@ const menu = { "menu-space": { menu: "space", space: "notebook" }, "menu-machine
   "groups-menu": { menu: "space", space: "storefront" }, "groups-menu-group": { menu: "space", space: "storefront" },
   "groups-menu-color": { menu: "space", space: "storefront" }, "groups-menu-icon": { menu: "space", space: "storefront" },
   "groups-menu-head": { menu: "group", group: "projects" }, "groups-edit": { menu: "group-edit", group: "projects" },
-  "update-window-clone": { menu: "update" }, "update-window-manual": { menu: "update" }, "update-window-changes": { menu: "update" }, "update-window-none": { menu: "update" },
+  "update-window-clone": { menu: "update" }, "update-window-manual": { menu: "update" }, "update-window-changes": { menu: "update" }, "update-window-none": { menu: "update" }, "update-window-asking": { menu: "update", ask: true },
   "groups-new": { menu: "group-edit", space: "notebook" }, "groups-gone": { menu: "group-edit", group: "nope" } }[name];
 export const menuPart = /^groups-menu-(group|color|icon)$/.exec(name)?.[1] ?? null;
 // A drag under way, as drag.js keeps it.
@@ -129,8 +129,9 @@ export const dragging = {
 export const filter = { "filter-ask": "ask", "filter-run": "run", "filter-groups": "ask", "filter-terminals": "run", "filter-ask-terminals": "ask" }[name] ?? null;
 export const props = () => ({ part, overlay: "o1", ...(part === "journal" && { tab: "tab-notebook" }), ...menu });
 export const layout = () => ({ id: "root", children: [{ id: "sidebar", size: { px: width } }] });
+export const wish = { on: false }; // "Check for updates now"
 export const layoutOptions = () => ({
-  activity_line: name !== "plain", helpers: name === "folded" ? "folded" : "show", space_marks: name.endsWith("letters") ? "letter" : "color", sidebar_button: "rail", update_notice: name !== "update-off",
+  activity_line: name !== "plain", helpers: name === "folded" ? "folded" : "show", space_marks: name.endsWith("letters") ? "letter" : "color", sidebar_button: "rail", update_notice: name !== "update-off", check_updates: wish.on, group_shells: name !== "terminals-apart",
   read_after: { "read-click": "click", "read-finish": "finish", "journal-finish": "finish" }[name] ?? "5",
   terminals: name === "terminals-running" ? "running" : name === "terminals-off" || !name.includes("terminals") ? "off" : "all",
 });
@@ -230,7 +231,8 @@ if (name === "read" || name === "journal-read") store.set("clockworks.read", { "
 export const journalText = part === "journal" && name !== "journal-wait" ? journal(name !== "journal-run") : null;
 export const shared = key => store.get(key);
 export const setShared = (key, value) => { store.set(key, value); return null; };
-export const checking = () => true;
+export const check = { on: true };
+export const checking = () => check.on;
 export const home = () => P;
 export const appHome = () => `${P}/.config/herdr-app`;
 export const run = (command, args) => { calls.push([command, args]); return null; };
@@ -260,4 +262,6 @@ export const quotaText = name === "noquota" ? null : JSON.stringify({
   five_hour: { used_percentage: name === "highquota" ? 93.4 : 42, resets_at: Math.floor((name === "stale" ? min(5) : NOW + 164.5 * 60000) / 1000) },
   seven_day: { used_percentage: 78, resets_at: Math.floor((NOW + 3 * 86400000) / 1000) },
 });
-export const readTextFile = async path => path.endsWith("/VERSION") ? `${installed}\n` : path.endsWith("/clockworks-source") ? clone && `${clone}\n` : quotaText;
+export const file = { settings: `{ "layouts": { "cw-herdr": { "check_updates": true } } }`, locked: false };
+export const writeTextFile = async (path, text, expected) => { if (file.locked || expected !== file.settings) throw new Error("stale"); file.settings = text; return null; };
+export const readTextFile = async path => path.endsWith("/settings.json") ? file.settings : path.endsWith("/VERSION") ? `${installed}\n` : path.endsWith("/clockworks-source") ? clone && `${clone}\n` : quotaText;

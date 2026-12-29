@@ -126,6 +126,7 @@ export default class ClockWorksSide extends View {
     const width = node?.size?.px ?? DEFAULT_SIDEBAR_WIDTH, narrow = !expanded(width);
     if (this.part === "top") { rememberWidth(root, node); return this.top(t, narrow, width); }
     if (this.part === "foot") return this.footer(t, narrow);
+    this.list.updates.follow(cx);
     return narrow ? this.list.rail(t) : this.list.render(t, width, cx);
   }
 }

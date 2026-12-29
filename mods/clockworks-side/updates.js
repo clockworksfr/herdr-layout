@@ -2,8 +2,8 @@
 // Nothing is installed without a click, and the answer only ever gives a version number.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { appHome, closeOverlay, exec, home, layoutOptions, openOverlay, props, readTextFile, run, setShared, settings, shared, spaces, window } from "herdr";
-import { LONGEST, VERSION_URL, announced, isDue, parseVersion, readState, shellQuote } from "./version.js";
+import { appHome, checking, closeOverlay, exec, home, layoutOptions, openOverlay, props, readTextFile, run, setShared, settings, shared, spaces, window, writeTextFile } from "herdr";
+import { LONGEST, VERSION_URL, announced, isDue, parseVersion, readState, shellQuote, switchedOff } from "./version.js";
 import { quiet, text } from "./ui.js";
 
 const STATE = "clockworks.update";
@@ -17,33 +17,67 @@ const wanted = () => layoutOptions().update_notice === true;
 const state = () => readState(shared(STATE));
 const readInstalled = async () => { try { return parseVersion(await readTextFile(`${FOLDER()}/VERSION`)); } catch { return null; } };
 
+async function ask() {
+  const answer = await fetch(VERSION_URL, { headers: { Range: `bytes=0-${LONGEST - 1}` } });
+  return answer.ok && answer.url === VERSION_URL ? parseVersion(await answer.text()) : null;
+}
+
+// One request, and what it says remembered. False without an answer.
+async function askNow(cx, now) {
+  // Counted as a failure until it answers. Every copy of this mod sees it at once, and so does
+  // the next start: neither asks again.
+  const before = state();
+  setShared(STATE, { ...before, at: now, fails: before.fails + 1 });
+  let version = null;
+  try {
+    // No way to cancel a request here: a late answer is ignored.
+    version = await Promise.race([ask(), new Promise(done => cx.timer.after(TIMEOUT, () => done(null)))]);
+  } catch {}
+  if (version) setShared(STATE, { ...state(), version, fails: 0 });
+  return Boolean(version);
+}
+
 export class Updates {
   constructor(cx, live) {
+    this.live = live;
+    this.visible = true; // the start has its own look
     this.installed = null;
     cx.spawn(async cx => { this.installed = await readInstalled(); cx.notify(); });
     if (!live) return;
-    const look = cx => cx.spawn(cx => this.check(cx));
-    cx.timer.after(START, look);
-    cx.timer.every(LOOK, look);
+    this.look = cx => cx.spawn(cx => this.check(cx));
+    cx.timer.after(START, this.look);
+    cx.timer.every(LOOK, this.look);
+  }
+
+  // At each drawing. A window shown for a few seconds at a time would miss every timer: coming
+  // back is a moment to look too.
+  follow(cx) {
+    if (!this.live) return;
+    const visible = window()?.visible === true, wish = layoutOptions().check_updates;
+    if (visible && !this.visible) cx.timer.after(0, this.look);
+    this.visible = visible;
+    if (wish === false) Object.assign(this, { seenOff: true, serving: false });
+    if (wish !== true || this.serving) return;
+    this.serving = true;
+    cx.timer.after(0, cx => cx.spawn(() => this.serve()));
+  }
+
+  // Settings has no button for a mod: a switch that goes back off by itself is one. If it can't
+  // (settings.json is read-only), it works once per click, never by itself at the next start.
+  async serve() {
+    const path = `${appHome()}/settings.json`;
+    let off = null;
+    try {
+      const text = await readTextFile(path);
+      off = switchedOff(text);
+      if (off) await writeTextFile(path, off, text);
+    } catch { off = null; }
+    if (off || this.seenOff) openUpdateWindow(true);
   }
 
   async check(cx, now = Date.now()) {
     if (!wanted() || !this.installed || !window()?.visible || !isDue(state(), now)) return;
-    // Counted as a failure until it answers. Every copy of this mod sees it at once, and so does
-    // the next start: neither asks again.
-    const before = state();
-    setShared(STATE, { ...before, at: now, fails: before.fails + 1 });
-    let version = null;
-    try {
-      // No way to cancel a request here: a late answer is ignored.
-      version = await Promise.race([this.ask(), new Promise(done => cx.timer.after(TIMEOUT, () => done(null)))]);
-    } catch {}
-    if (version) setShared(STATE, { ...state(), version, fails: 0 });
-  }
-
-  async ask() {
-    const answer = await fetch(VERSION_URL, { headers: { Range: `bytes=0-${LONGEST - 1}` } });
-    return answer.ok && answer.url === VERSION_URL ? parseVersion(await answer.text()) : null;
+    await askNow(cx, now);
   }
 
   version() { return wanted() ? announced(state(), this.installed) : null; }
@@ -61,7 +95,7 @@ export class Updates {
   }
 }
 
-export const openUpdateWindow = () => openOverlay({ mod: "clockworks-side", kind: "dialog", width: 480, props: { menu: "update" } });
+export const openUpdateWindow = ask => openOverlay({ mod: "clockworks-side", kind: "dialog", width: 480, props: { menu: "update", ...(ask && { ask: true }) } });
 
 // update.sh --check says why a clone can't be updated from here.
 const CLONE_PROBLEMS = {
@@ -79,6 +113,21 @@ export class UpdateWindow {
     this.focus = cx.focus_handle();
     this.focus.focus();
     cx.spawn(async cx => { await this.look(); cx.notify(); });
+    this.asking = false;
+    this.silent = false; // the last request had no answer
+    if (props().ask) this.ask(cx);
+  }
+
+  // Asked for by a click, so whatever the notice option says.
+  ask(cx) {
+    if (this.asking) return;
+    Object.assign(this, { asking: true, silent: false });
+    if (checking()) return;
+    cx.spawn(async cx => {
+      this.silent = !(await askNow(cx, Date.now()));
+      this.asking = false;
+      cx.notify();
+    });
   }
 
   async look() {
@@ -119,7 +168,7 @@ export class UpdateWindow {
   }
 
   render(t) {
-    const version = state().version, newer = Boolean(announced({ version }, this.installed));
+    const version = state().version, newer = !this.asking && !this.silent && Boolean(announced({ version }, this.installed));
     const about = value => div().text_size(13).line_height("19px").text_color(t.muted).child(value);
     const button = (id, label, bg, color, action) => h_flex().id(id).flex_none().h(34).px(14).items_center().rounded(8).bg(bg).text_color(color)
       .text_size(13).font_semibold().cursor_pointer().hover(s => s.opacity(0.88)).on_click(action).child(label);
@@ -127,7 +176,9 @@ export class UpdateWindow {
       .child(div().font_semibold().text_color(color).child(value ?? "…"));
     const where = this.clone && (this.clone.startsWith(`${home()}/`) ? `~${this.clone.slice(home().length)}` : this.clone);
     const ready = this.check === 0, problem = CLONE_PROBLEMS[this.check];
-    const body = this.check === null ? [about("Looking at how it was installed…")]
+    const body = this.asking ? [about("Looking for a new version…")]
+      : this.silent ? [about("GitHub didn’t answer. Try again in a moment.")]
+      : this.check === null ? [about("Looking at how it was installed…")]
       : !newer ? [about(this.installed ? "cw-herdr is up to date." : "The installed version can’t be read.")]
       : ready ? [about(`Updates your clone in ${where}, then installs it, in a new tab where you can follow it. Your groups, options and quota path are kept, and the version it replaces is saved.`)]
       : [
@@ -144,6 +195,7 @@ export class UpdateWindow {
       .children(body)
       .child(h_flex().flex_none().gap(8).items_center()
         .when(newer, el => el.child(button("update-skip", "Skip this version", "#00000000", t.muted, () => this.skip(version))))
+        .when(!newer && !this.asking, el => el.child(button("update-check", "Check now", "#00000000", t.muted, (_e, cx) => { this.ask(cx); cx.notify(); })))
         .child(div().flex_1())
         .child(button("update-close", ready && newer ? "Later" : "Close", t.raised, t.foreground, () => this.close()))
         .when(ready && newer, el => el.child(button("update-now", "Update now", t.accent, t.accent_foreground, () => this.update()))));

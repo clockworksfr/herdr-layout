@@ -21,8 +21,8 @@ cp -r "$root/mods/clockworks-side" "$work/mods/"
   read:list read-click:list read-finish:list journal-finish:journal journal:journal journal-run:journal journal-read:journal journal-cut:journal journal-missing:journal journal-wait:journal journal-rich:journal \
   narrow:foot noquota:foot stale:foot highquota:foot menu-space menu-machines \
   groups:list groups-folded:list groups-broken:list groups-machines:list groups-letters:list groups:top groups:foot quiet:list quiet-narrow:list quiet-rail:list drag-space:list drag-folded:list drag-into:list drag-out:list drag-group:list filter-groups:list groups-rail:list \
-  terminals-off:list terminals-running:list terminals-all:list terminals-open:list terminals-folded:list terminals-narrow:list terminals-rail:list terminals-machines:list filter-terminals:list terminals-ask:list terminals-ask-folded:list terminals-ask-rail:list terminals-ask-narrow:list filter-ask-terminals:list terminals-moving:list drag-terminals:list \
-  update:list update-narrow:list update-rail:list update-skipped:list update-off:list update-window-clone update-window-manual update-window-changes update-window-none \
+  terminals-off:list terminals-running:list terminals-all:list terminals-open:list terminals-apart:list terminals-folded:list terminals-narrow:list terminals-rail:list terminals-machines:list filter-terminals:list terminals-ask:list terminals-ask-folded:list terminals-ask-rail:list terminals-ask-narrow:list filter-ask-terminals:list terminals-moving:list drag-terminals:list \
+  update:list update-narrow:list update-rail:list update-skipped:list update-off:list update-window-clone update-window-manual update-window-changes update-window-none update-window-asking \
   groups-menu groups-menu-group groups-menu-color groups-menu-icon groups-menu-head groups-edit groups-new groups-gone
 for scenario; do
   mod="$work/mods/clockworks-side"

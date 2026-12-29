@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { DAY, VERSION_URL, announced, isDue, isNewer, parseVersion, readState, shellQuote } from "../mods/clockworks-side/version.js";
+import { DAY, VERSION_URL, announced, isDue, isNewer, parseVersion, readState, shellQuote, switchedOff } from "../mods/clockworks-side/version.js";
 import { byId, cx, ids, load, texts, walk } from "./stub.js";
 
 globalThis.localStorage = { getItem: () => null, setItem() {} };
@@ -95,6 +95,64 @@ test("off, hidden, no known version, or under `herdr-app check`: no request", as
   assert.deepEqual(timers, [5000, 60000]);
 });
 
+const later = () => { const due = []; return { due, cx: { ...cx, timer: { every() {}, after: (ms, f) => due.push([ms, f]) } } }; };
+
+test("a window that comes back looks at once, if a check is due", async () => {
+  const { updates, fixture } = await fresh(), t = later();
+  says("1.1.0");
+  Object.assign(updates, { live: true, look: cx => updates.check(cx, NOW) });
+  updates.follow(t.cx);
+  assert.equal(t.due.length, 0, "shown since the start");
+  fixture.screen.visible = false; updates.follow(t.cx); updates.follow(t.cx);
+  assert.equal(t.due.length, 0);
+  fixture.screen.visible = true; updates.follow(t.cx); updates.follow(t.cx);
+  assert.deepEqual(t.due.map(([ms]) => ms), [0], "once per return");
+  await t.due[0][1](cx);
+  assert.equal(asked.length, 1);
+  await updates.look(cx);
+  assert.equal(asked.length, 1, "still once a day");
+});
+
+test("settings.json: the switch goes off, nothing else moves", () => {
+  assert.equal(switchedOff('{\n\t"a": true, "layouts": {"cw-herdr": {"check_updates" : true, "b":true}}}\n'), '{\n\t"a": true, "layouts": {"cw-herdr": {"check_updates" : false, "b":true}}}\n');
+  for (const none of [null, undefined, "", "{}", '{"check_updates": false}', '{"check_updates": "true"}', '{"no_check_updates": true}']) assert.equal(switchedOff(none), null, String(none));
+});
+
+test("Check for updates now: one window per click, and the switch comes back", async () => {
+  const { updates, fixture, calls } = await fresh(), t = later(), opened = () => calls().filter(([c]) => c === "overlay").map(([, a]) => a.props);
+  updates.live = true;
+  const turn = async on => { fixture.wish.on = on; updates.follow(t.cx); updates.follow(t.cx); for (const [, f] of t.due.splice(0)) f(cx); await settle(); };
+  await turn(false);
+  assert.deepEqual(opened(), []);
+  await turn(true);
+  assert.deepEqual(opened(), [{ menu: "update", ask: true }]);
+  assert.match(fixture.file.settings, /"check_updates": false/);
+  await turn(false);
+  fixture.file.locked = true; fixture.file.settings = fixture.file.settings.replace("false", "true");
+  await turn(true);
+  assert.equal(opened().length, 2, "read-only settings: the click still works");
+  updates.seenOff = false; updates.serving = false;
+  await turn(true);
+  assert.equal(opened().length, 2, "left on by an earlier run: nothing by itself");
+  Object.assign(fixture.file, { locked: false }); fixture.wish.on = false;
+});
+
+test("the window asks when told to, notice on or off, and says what it got", async () => {
+  const { view, fixture, draw } = await show("update-window-asking"), press = () => byId(draw(), "update-check").on.on_click({}, cx);
+  assert.match(said(draw()), /Looking for a new version/);
+  assert.equal(byId(draw(), "update-check"), undefined, "one at a time");
+  fixture.check.on = false; view.menu.asking = false;
+  fixture.setShared(KEY, { version: "1.0.0", at: NOW, fails: 0, skipped: "1.1.0" });
+  assert.match(said(draw()), /up to date/);
+  says("nothing"); press(); await settle();
+  assert.match(said(draw()), /didn’t answer/);
+  says("1.1.0"); press(); await settle();
+  assert.equal(asked.length, 1);
+  assert.match(said(draw()), /Available \| 1\.1\.0/, "even a skipped one");
+  assert.equal(byId(draw(), "update-check"), undefined);
+  fixture.check.on = true;
+});
+
 test("only version.js names an address, only updates.js asks", () => {
   const mod = new URL("../mods/clockworks-side/", import.meta.url);
   for (const f of readdirSync(mod).filter(f => /\.(js|sh)$/.test(f))) {
@@ -143,7 +201,7 @@ test("window without a usable clone: what to run, and what to ask an agent", asy
   assert.equal(byId(changed, "update-now"), undefined);
   const none = (await show("update-window-none")).draw();
   assert.match(said(none), /up to date/);
-  assert.deepEqual(ids(none, "update-").filter(id => id !== "update-window"), ["update-close"]);
+  assert.deepEqual(ids(none, "update-").filter(id => id !== "update-window"), ["update-check", "update-close"]);
   assert.equal(shellQuote("a'b $(x)"), "'a'\\''b $(x)'");
   assert.ok(walk(none).length);
 });

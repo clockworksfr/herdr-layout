@@ -87,7 +87,7 @@ A new installation has none. Click *New group* under the list, or right-click a 
 
 - **Off** (default).
 - **Running only**: terminals where something other than the shell runs.
-- **All**: free shells too. Several in one space share a line, such as "3 shells", that opens on click.
+- **All**: free shells too. Several in one space share a line, such as "3 shells", that opens on click; turn *Group free shells* off to give each its own.
 
 Each shows its pane's name if you gave it one, else its command, and its folder when it isn't the space's. Only the program and a known subcommand are shown (`npm run dev`, `docker compose logs`), never options, their values or other arguments: a command line may hold a password.
 
@@ -116,7 +116,11 @@ When a new version is out, *Update available* shows at the bottom of the sidebar
 - **Installed from a git clone that is still there**: *Update now* opens a tab that runs `git pull --ff-only` in the clone, then `install.sh`. It stops, changing nothing, if the clone isn't on `main`, has local changes, or isn't this repository.
 - **Otherwise**: the window gives the commands to copy, and a sentence for an agent in Herdr.
 
-*Skip this version* hides it until the next one. By hand:
+*Skip this version* hides it until the next one.
+
+To look right away: *Settings > Look > Check for updates now*. The switch opens the update window, which asks GitHub, then goes back off by itself. It works with *Update notice* off too.
+
+By hand:
 
 ```sh
 git pull && ./install.sh     # the version it replaces is kept in clockworks-backups/
@@ -135,7 +139,8 @@ Close any *Journal* pane first, and take the `quota.sh` line out of your status 
 
 - **Reads** Claude Code's sessions, transcripts and subagent journals (`~/.claude*/sessions`, `~/.claude*/projects`) and the `quota.json` you chose. A bounded part of each file, on this computer only, never written to. A profile kept elsewhere than `~/.claude*` isn't seen.
 - **Runs** its scripts `probe.sh` and `journal.sh` with `sh`, and `update.sh` when you open the update window (local `git` questions about your clone) or click *Update now*; `git rev-parse`, `symbolic-ref` and `rev-list` in your spaces' folders; Herdr's `hc` to list machines and look up a terminal (its process, and the command of one listed without an agent, of which only the shortened name is kept), and, only when you click *Connect* on a rebuilt machine, to remove it and add it again (`machine rm`, `machine add`). For a space on a remote machine, Herdr runs `git` there.
-- **Network**: one request, to see whether there is a new version: a `GET` of [`VERSION`](mods/clockworks-side/VERSION), a file of a few bytes, on `raw.githubusercontent.com`. At start, then once a day at most, only while the window is visible; after a failure, again an hour later, then less and less often. It carries no identifier and nothing about you or your spaces, but GitHub sees your IP address, as with any request. Only a version number is kept from the answer. To turn it off: *Settings > Look > Update notice*; then no request is made at all. *Update now* runs `git pull`, which contacts GitHub too, only when you click. No telemetry; journals never load a link or a picture.
+- **Network**: one request, to see whether there is a new version: a `GET` of [`VERSION`](mods/clockworks-side/VERSION), a file of a few bytes, on `raw.githubusercontent.com`. At start, then once a day at most, only while the window is visible; after a failure, again an hour later, then less and less often. Also each time you ask for it (*Check for updates now*, or *Check now* in the update window). It carries no identifier and nothing about you or your spaces, but GitHub sees your IP address, as with any request. Only a version number is kept from the answer. To turn it off: *Settings > Look > Update notice*; then none is made unless you ask. *Update now* runs `git pull`, which contacts GitHub too, only when you click. No telemetry; journals never load a link or a picture.
+- **Changes** one value in Herdr's `settings.json`: `check_updates`, put back to `false` after you turn it on.
 - **Stores** groups, colors, read marks and the last version seen in Herdr's `shared.json`, the path of your clone in `clockworks-source` beside it (written by `install.sh`), and folds in the mod's local storage.
 
 ## Limits

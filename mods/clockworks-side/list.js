@@ -263,7 +263,7 @@ export class SideList {
     const loose = free.filter(n => n.named || alone), same = free.filter(n => !n.named && !alone);
     this.prober.wanted.push(...running.filter(n => n.ask).map(n => ({ address: n.address, program: n.program })));
     const rows = [...running, ...loose].map(n => this.termLine(t, n));
-    if (same.length < 2) return [...rows, ...same.map(n => this.termLine(t, n))];
+    if (same.length < 2 || layoutOptions().group_shells === false) return [...rows, ...same.map(n => this.termLine(t, n))];
     const inside = !open && same.some(n => n.focused);
     const head = this.termRow(t, `terms-${space.id}`, { kind: "free", shown: inside })
       .tooltip(open ? "Hide these shells" : "Show these shells").accessibility_label(`${same.length} shells`)

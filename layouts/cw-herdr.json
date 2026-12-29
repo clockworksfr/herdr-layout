@@ -257,11 +257,23 @@
         }
       ]
     },
+    "group_shells": {
+      "kind": "switch",
+      "label": "Group free shells",
+      "description": "Several in one space share a line.",
+      "default": true
+    },
     "update_notice": {
       "kind": "switch",
       "label": "Update notice",
-      "description": "Asks GitHub once a day whether cw-herdr has a new version. Off: no request at all.",
+      "description": "Asks GitHub once a day for a new version.",
       "default": true
+    },
+    "check_updates": {
+      "kind": "switch",
+      "label": "Check for updates now",
+      "description": "Looks once, then turns itself off.",
+      "default": false
     }
   },
   "preview": "layouts/cw-herdr.svg",
