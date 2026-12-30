@@ -239,3 +239,29 @@ test("everything shown is in English", () => {
   for (const f of readdirSync(mod).filter(f => f.endsWith(".js") && f !== "rich.js")) assert.doesNotMatch(readFileSync(new URL(f, mod), "utf8"), /[À-ÿœ«»]/, f);
   assert.doesNotMatch(readFileSync(new URL("../layouts/cw-herdr.json", import.meta.url), "utf8"), /[À-ÿœ«»]/);
 });
+
+test("the active row is filled with its state's color, stronger than news elsewhere", async () => {
+  const plain = (await show("full:list")).draw(), fill = (el, id) => byId(el, id).set.bg;
+  assert.equal(fill(plain, "row-t1"), "#e5c07b47", "at work");
+  assert.equal(fill(plain, "row-t3"), "#f0705f21");
+  assert.equal(fill(plain, "row-t6"), "#bad5a21a");
+  assert.equal(fill(plain, "row-t2"), "#00000000");
+  assert.equal(fill((await show("active-ask:list")).draw(), "row-t3"), "#f0705f47");
+  assert.equal(fill((await show("terminals-open:list")).draw(), "terms-notebook"), "#a7b4c647", "a free shell");
+  const rail = (await show("rail:list")).draw();
+  assert.equal(fill(rail, "rail-notebook"), "#e5c07b47");
+  assert.equal(fill(rail, "rail-storefront"), "#f0705f21");
+  const grouped = (await show("groups-rail:list")).draw();
+  for (const id of ids(grouped, "railgroup-")) assert.equal(fill(grouped, id), "#00000000", "an open group leaves it to its spaces");
+});
+
+test("a group's title is a heading in its color, filled only when folded over the active row", async () => {
+  const el = (await show("groups:list")).draw(), heads = ids(el, "group-").filter(id => !id.includes("terms"));
+  assert.ok(heads.length > 1);
+  for (const id of heads) {
+    const head = byId(el, id);
+    assert.equal(head.set.bg, "#00000000");
+    assert.ok(head.kids.some(k => k.set?.h === 1), "its line");
+    assert.notEqual(head.kids.find(k => k.set?.font_semibold).set.text_color, "#eeeeef");
+  }
+});

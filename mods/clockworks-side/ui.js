@@ -21,6 +21,18 @@ export function stateIcon(t, state, size, color = stateColor(t, state)) {
   return state === "ask" ? box.loop("opacity", { from: 1, to: 0.45, period: 1800 }).child(el) : el;
 }
 
+// Behind a row of the list, then under the pointer. The active row: its state's color, strong; `accent`
+// at rest. The others: only what is news, faint. `state`: an agent's, or a terminal's `kind`.
+export function rowFill(t, { active = false, state } = {}) {
+  if (active) {
+    const color = ["task", "server", "open"].includes(state) ? t.ansi6 : !state || state === "idle" || state === "free" ? t.accent : stateColor(t, state);
+    return [`${color}47`, `${color}52`];
+  }
+  if (state === "ask") return [`${t.blocked}21`, `${t.blocked}2e`];
+  if (state === "done") return [`${t.ansi10}1a`, `${t.ansi10}26`];
+  return ["#00000000", t.hover];
+}
+
 export const mono = () => settings().font_family ?? "JetBrains Mono";
 const own = name => `mods/clockworks-side/icons/${name}.svg`;
 

@@ -9,12 +9,14 @@ One sidebar for the whole window: four counters by state, a short "for you" list
 Herdr's `main` layout with a different sidebar, 330px wide (60px as a rail). Dark or light, every color is the theme's, except the six extra group colors below.
 
 - **Top** (46px): a 28px search button ("Search or run" and the palette's shortcut), then `+` for a new space.
-- **Counters**: four 50px tiles, "Needs you", "Working", "Quiet", "Done": an 18px semibold number over an 11px label; two lines of two under 320px. "Needs you" is filled with `blocked` when it isn't 0.
+- **Counters**: four 50px tiles, "Needs you", "Working", "Quiet", "Done": an 18px semibold number over an 11px label; two lines of two under 320px. "Needs you" is filled with `blocked` when it isn't 0, "Done" is tinted with `ansi10`.
 - **Cards**: up to 3 red-tinted cards for agents waiting for an answer (title, time, space and message, an "Open" button), up to 2 green-tinted 36px rows for finished ones, then "and N more".
 - **Spaces without a group** come first, then the groups.
-- **Group header**: 34px, tinted with the group's color (alpha `14`), a 22px icon tile, a 13px semibold name, a "+" button, a chevron. Folded, it also shows the icon of the most urgent state inside. Its spaces are indented under a 1.5px line in the group's color.
-- **Space title**: 28px with 8px above it, 13px semibold, always lighter than its agents (alpha `cc` at rest); before it a 9px square, the picked icon, or the name's own emoji; after it the branch and ahead/behind.
+- **Group header**: 34px with 14px above it, no fill: a 22px icon tile, a 13px semibold name in the group's color, a 1px line in that color (alpha `59`) up to the buttons, "+" and a chevron. Under the pointer: tinted (alpha `24`). Folded over the active row: filled like it, the name in `foreground`. Folded, it also shows the icon of the most urgent state inside. Its spaces are indented under a 1.5px line in the group's color.
+- **Space title**: 28px with 8px above it, 13px semibold, in full `foreground` for the active space, alpha `b8` for the others; before it a 9px square, the picked icon, or the name's own emoji; after it the branch and ahead/behind.
 - **Agent row**: 26px, 12.5px regular, one 13px step further than its space: state icon, title, state and time. While it works, a second 11.5px line says what it is doing (43px in all).
+- **Active row** (agent, terminal, folded space or group, and in the rail): its state's color behind it (alpha `47`; `accent` when idle, `ansi6` for a terminal at work), a semibold title. The titles of the other working agents are at alpha `b8`.
+- **Rows with news**: "Needs you" is tinted with `blocked` (alpha `21`), an unread "Done" with `ansi10` (alpha `1a`), both with a full `foreground` title.
 - **Subagent row**: 12px, one more 13px step, joined to its parent by a thin line.
 - **"+ New group"**: a dim 28px row at the end.
 - **Footer** (68px): two 5px bars, "5h" and "7d", with the percentage and the time left; buttons for machines, settings and folding.
@@ -34,7 +36,7 @@ Herdr's `main` layout with a different sidebar, 330px wide (60px as a rail). Dar
 - **Terminals without an agent** (option `terminals`: `off` by default, `running`, `all`; anything else is `off`): under their space, after its agents, at the same indent, 24px, a prompt icon `>_` in `ansi6`. At work: its cursor blinks (`loop` on opacity, 900ms). A server, told by its command: still, with a 6px dot on the right. A program that mostly waits for the person (editors, pagers, `ssh`, `htop`…): still. Waiting for an answer: `>?` in `blocked`, blinking, the row tinted, "Needs you" and the time; it is in the "Needs you" counter, its filter and "For you", and the rail shows it. A folded space or group shows the most pressing one. The command is in the terminal's font; a free shell: muted. Two or more unnamed free shells share a "3 shells" line that opens on click, unless the switch `group_shells` (on) is off. Folder on the right if it isn't the space's. Click: `pane.focus`, or `terminal.peek` without a pane. Otherwise not in the counters, "For you", group states, agent order or rail; hidden by a counter's filter.
 - **Movement**: rows of the tree and the "For you" block open and close in 170ms (`transition` on height) instead of jumping; nothing moves during a drag or when a counter is clicked.
 - **Update notice** (switch `update_notice`, on): a 30px row above the footer, "Update available" and the version; in the rail, its icon. Click: a 480px dialog with both versions, then *Update now* (a new tab running `update.sh`) if the clone it was installed from can be updated, else commands and a sentence for an agent, each with *Copy*. *Skip this version* hides it until a later one. The switch `check_updates` (off) stands for a button, which Settings has none of for a layout: turned on, the mod puts it back off in `settings.json` (`writeTextFile` with the text it read), opens that dialog and asks at once; *Check now* in the dialog asks again.
-- Everything starts unfolded. A space without activity for 10 minutes dims slightly and never moves.
+- Everything starts unfolded. A space without activity for 10 minutes never moves.
 
 ## Built from
 

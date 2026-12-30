@@ -16,7 +16,7 @@ check() { # label folder
 cp -r "$root/mods/clockworks-side" "$work/mods/"
 [ $# -gt 0 ] || check "clockworks-side" "$work/mods/clockworks-side"
 
-[ $# -gt 0 ] || set -- full:list resting:list pinned:list calm:list many:list machines:list folded:list plain:list letters:list \
+[ $# -gt 0 ] || set -- full:list resting:list pinned:list active-ask:list calm:list many:list machines:list folded:list plain:list letters:list \
   norecords:list narrow:list empty:list filter-ask:list filter-run:list rail:list rail:top rail:foot full:top full:foot \
   read:list read-click:list read-finish:list journal-finish:journal journal:journal journal-run:journal journal-read:journal journal-cut:journal journal-missing:journal journal-wait:journal journal-rich:journal \
   narrow:foot noquota:foot stale:foot highquota:foot menu-space menu-machines \

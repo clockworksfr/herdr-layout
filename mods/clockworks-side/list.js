@@ -15,16 +15,17 @@ import { Motion, slide } from "./motion.js";
 import { SpaceFacts, changeGroups, currentGroups, groupLabel, groupTile, looks, markFill, openGroupEditor, openGroupMenu, setLook, spaceLabel, spaceMark } from "./spaces.js";
 import { Updates } from "./updates.js";
 import { icon } from "./menus.js";
-import { chevron, iconButton, mono, promptIcon, quiet, stateColor, stateIcon, text } from "./ui.js";
+import { chevron, iconButton, mono, promptIcon, quiet, rowFill, stateColor, stateIcon, text } from "./ui.js";
 
 const COUNTERS_IN_LINE = 320; // px: the narrowest list where the four labels fit side by side
 const SHOWN_ASKS = 3, SHOWN_DONES = 2; // before "For you" folds the rest
 const ASK = 76, DONE = 36, MORE = 24, CARD_GAP = 4, CARDS_MAX = 360; // px: the heights in "For you"
-const TERM = 24, TITLE = 28, GROUP = 34; // px: the heights in the tree, with the agents' own in rows()
+const TERM = 24, TITLE = 28, GROUP = 34, ABOVE = 14; // px: the heights in the tree, with the agents' own in rows()
 const MAKING = 10000; // ms a new space is waited for, to put it in its group
 // Each level starts one step further: space, agent, subagent. A group's spaces start at INSET.
 const PAD = 8, STEP = 13, INSET = 14;
 const LABELLED = new Set(["ask", "mute", "done"]); // states written out next to the time
+const BESIDE = "b8"; // alpha of the titles the person isn't on, so that the active one stands out
 
 function stored(key) {
   try {
@@ -148,11 +149,11 @@ export class SideList {
 
   counters(t, counts, width) {
     const tiles = FILTERS.map(({ id, label }) => {
-      const n = counts[id], on = this.filter === id, color = stateColor(t, id), hot = id === "ask" && n > 0;
+      const n = counts[id], on = this.filter === id, color = stateColor(t, id), hot = id === "ask" && n > 0, fresh = id === "done" && n > 0;
       const ink = hot ? t.chrome : n || on ? color : t.muted;
       return v_flex().id(`count-${id}`).flex_1().min_w(0).h(50).px(6).gap(1).justify_center().rounded(9)
-        .bg(hot ? t.blocked : t.hover).border(1.5).border_color(on ? (hot ? t.foreground : color) : hot ? t.blocked : "#00000000")
-        .cursor_pointer().when(!hot, el => el.hover(s => s.bg(t.selected)))
+        .bg(hot ? t.blocked : fresh ? `${t.ansi10}24` : t.hover).border(1.5).border_color(on ? (hot ? t.foreground : color) : hot ? t.blocked : "#00000000")
+        .cursor_pointer().when(!hot, el => el.hover(s => s.bg(fresh ? `${t.ansi10}33` : t.selected)))
         .tooltip(on ? "Show everything" : `Show only: ${label}`)
         .accessibility_label(`${label}: ${n}`)
         .on_click((_e, cx) => { this.filter = on ? null : id; cx.notify(); })
@@ -189,8 +190,8 @@ export class SideList {
           .child(h_flex().id(`ask-open-${n.key}`).flex_none().h(28).px(12).items_center().rounded(7).bg(t.blocked).text_color(t.chrome)
             .text_size(12.5).font_semibold().cursor_pointer().hover(s => s.opacity(0.88))
             .on_click((_e, cx) => { cx.stop_propagation(); this.open(n); }).child("Open")))))
-      .children(shownDones.map(n => h_flex().id(`done-${n.key}`).flex_none().h(DONE).px(12).gap(8).items_center().rounded(10).bg(`${t.ansi10}14`)
-        .cursor_pointer().hover(s => s.bg(`${t.ansi10}24`)).on_click(() => this.open(n))
+      .children(shownDones.map(n => h_flex().id(`done-${n.key}`).flex_none().h(DONE).px(12).gap(8).items_center().rounded(10).bg(`${t.ansi10}24`)
+        .cursor_pointer().hover(s => s.bg(`${t.ansi10}33`)).on_click(() => this.open(n))
         .child(stateIcon(t, "done", 15))
         .child(text().flex_1().font_semibold().text_color(t.foreground).child(n.title))
         .child(text().flex_none().max_w(140).text_size(11.5).text_color(t.ansi10).child([n.spaceName, time(n)].filter(Boolean).join(" · ")))))
@@ -213,10 +214,11 @@ export class SideList {
     const folded = under.length > 0 && !this.filter && !urgent && (choice ?? layoutOptions().helpers === "folded");
     const activity = layoutOptions().activity_line !== false ? node.activity : "";
     const shown = node.focused || (node.kind === "helper" && focused()?.terminal === node.address);
-    const color = stateColor(t, newsOf(node)), named = LABELLED.has(newsOf(node));
+    const news = newsOf(node), color = shown && news === "idle" ? `${t.foreground}cc` : stateColor(t, news), named = LABELLED.has(news);
+    const [fill, hover] = rowFill(t, { active: shown, state: news });
     const time = node.at ? duration(now - node.at) : "";
     const line = activity ? 24 : 26, height = activity ? 43 : 26, over = !this.drag.on && this.hovered === node.key;
-    const ink = shown ? t.foreground : sub || state === "idle" ? t.muted : t.foreground;
+    const ink = shown || news === "ask" || news === "done" ? t.foreground : sub || state === "idle" ? t.muted : `${t.foreground}${BESIDE}`;
     const machine = !sub && node.address.includes("/") ? node.address.split("/")[0] : null;
 
     const foldable = under.length > 0 && !this.filter && !urgent && (folded || over);
@@ -231,19 +233,19 @@ export class SideList {
       .child(svg(`mods/workspace-chrome/${node.pinned && over ? "pin-off" : "pin"}.svg`).size(12));
 
     const first = h_flex().h(line).items_center().gap(6)
-      .child(text().flex_1().text_size(sub ? 12 : 12.5).text_color(ink).child(node.title))
+      .child(text().flex_1().text_size(sub ? 12 : 12.5).text_color(ink).when(shown, el => el.font_semibold()).child(node.title))
       .when(Boolean(machine), el => el.child(text().flex_none().max_w(60).text_size(10.5).text_color(t.dim).child(machine)))
       .when(foldable, el => el.child(foldButton()))
       .when(node.kind === "agent" && (node.pinned || over), el => el.child(pinButton()))
       .child(div().flex_none().text_size(11.5).text_color(color).when(named, el => el.font_semibold())
         .child([named && STATES[state].label, time].filter(Boolean).join(" · ")));
-    const second = () => text().h(16).text_size(11.5).line_height("16px").text_color(state === "wait" ? t.working : t.muted).child(activity);
+    const second = () => text().h(16).text_size(11.5).line_height("16px").text_color(state === "wait" ? t.working : shown ? `${t.foreground}cc` : t.muted).child(activity);
     // From under its parent's icon.
     const branch = () => div().absolute().left(PAD + STEP * depth + 6).top(0).w(2).h(last ? 13 : height).border_l(1.5).border_color(t.input);
 
     const row = h_flex().id(`row-${node.key}`).relative().flex_none().h(height).pl(PAD + STEP * (depth + 1)).pr(8).gap(7).items_start().rounded(7)
-      .bg(shown ? t.selected : state === "ask" ? `${t.blocked}21` : "#00000000").when(!this.drag.on, el => el.hover(s => s.bg(t.hover))).cursor_pointer()
-      .when(Boolean(node.read), el => el.opacity(0.65))
+      .bg(fill).when(!this.drag.on, el => el.hover(s => s.bg(hover))).cursor_pointer()
+      .when(Boolean(node.read) && !shown, el => el.opacity(0.65))
       .tooltip([node.title, node.read ? "Done, read" : STATES[state].label, node.activity].filter(Boolean).join("\n"))
       .on_hover((entered, cx) => {
         if (entered) this.hovered = node.key;
@@ -268,7 +270,7 @@ export class SideList {
     const head = this.termRow(t, `terms-${space.id}`, { kind: "free", shown: inside })
       .tooltip(open ? "Hide these shells" : "Show these shells").accessibility_label(`${same.length} shells`)
       .on_click((_e, cx) => this.fold("shells.open", space.id, !open, cx))
-      .child(text().flex_1().text_size(12).text_color(inside ? t.foreground : t.muted).child(`${same.length} shells`))
+      .child(text().flex_1().text_size(12).text_color(inside ? t.foreground : t.muted).when(inside, el => el.font_semibold()).child(`${same.length} shells`))
       .child(h_flex().flex_none().w(18).justify_center().child(chevron(t, open)));
     return [...rows, { el: head, key: `terms-${space.id}`, height: TERM }, ...(open ? same.map(n => this.termLine(t, n, 1)) : [])];
   }
@@ -277,8 +279,9 @@ export class SideList {
   termLine(t, n, depth) { return { el: this.term(t, n, depth), key: `term-${n.address}`, height: TERM }; }
 
   termRow(t, id, { kind, shown, depth = 0 }) {
+    const [fill, hover] = rowFill(t, { active: shown, state: kind });
     return h_flex().id(id).flex_none().h(TERM).pl(PAD + STEP * (depth + 1)).pr(8).gap(7).items_center().rounded(7)
-      .bg(shown ? t.selected : kind === "ask" ? `${t.blocked}21` : "#00000000").when(!this.drag.on, el => el.hover(s => s.bg(t.hover))).cursor_pointer()
+      .bg(fill).when(!this.drag.on, el => el.hover(s => s.bg(hover))).cursor_pointer()
       .child(promptIcon(t, kind, 13));
   }
 
@@ -290,7 +293,7 @@ export class SideList {
       .tooltip([n.title, n.named && n.label, said, where].filter(Boolean).join("\n"))
       .accessibility_label(`Terminal ${n.title}, ${said.toLowerCase()}`).on_click(() => this.open(n))
       .child(text().flex_1().text_size(n.named ? 12 : 11.5).when(!n.named && !n.free, el => el.font_family(mono()))
-        .text_color(ink).child(n.title))
+        .text_color(ink).when(n.focused, el => el.font_semibold()).child(n.title))
       .when(Boolean(n.machine), el => el.child(text().flex_none().max_w(60).text_size(10.5).text_color(t.dim).child(n.machine)))
       .when(Boolean(n.folder) && !ask, el => el.child(text().flex_none().max_w(110).text_size(11).text_color(t.dim).child(n.folder)))
       .when(n.kind === "server", el => el.child(h_flex().id(`server-${n.address}`).flex_none().w(18).justify_center().child(div().size(6).rounded_full().bg(t.ansi6))))
@@ -311,14 +314,15 @@ export class SideList {
     const git = this.facts.gitOf(space, ps);
     const terms = world.terms.get(space.id) ?? null, below = r.agents.length > 0 || Boolean(terms);
     const highlight = space.active && !(open && (r.all.some(n => n.focused) || terms && [...terms.running, ...terms.free].some(n => n.focused)));
+    const [fill, hover] = rowFill(t, { active: highlight, state: open ? null : mostPressing([terms]) === "ask" ? "ask" : r.state });
     // A title even at rest: that shows on its agents first.
     const head = h_flex().id(`space-${space.id}`).flex_none().h(TITLE).px(PAD).gap(8).items_center().rounded(7)
-      .bg(highlight ? t.selected : "#00000000").when(!this.drag.on, el => el.hover(s => s.bg(t.hover))).cursor_pointer()
+      .bg(fill).when(!this.drag.on, el => el.hover(s => s.bg(hover))).cursor_pointer()
       .on_mouse_down("left", e => this.drag.press("space", space.id, e, () => run("space.select", { id: space.id })))
       .on_mouse_down("right", () => this.facts.menu(space))
       .child(spaceMark(space, t, colorOf(look, group, colors[space.id]), look?.icon))
       .when(Boolean(git?.linked), el => el.child(svg("mods/workspace-chrome/branch.svg").size(12).flex_none().text_color(t.dim)))
-      .child(text().flex_initial().text_size(13).font_semibold().text_color(resting && !space.active ? `${t.foreground}cc` : t.foreground)
+      .child(text().flex_initial().text_size(13).font_semibold().text_color(space.active ? t.foreground : `${t.foreground}${BESIDE}`)
         .child(spaceLabel(space)))
       .when(Boolean(group && space.machine), el => el.child(text().flex_none().max_w(60).text_size(10.5).text_color(t.dim).child(space.machine)))
       .child(git ? this.facts.gitTail(git, space.name, t) : div().flex_1())
@@ -378,7 +382,7 @@ export class SideList {
     if (order && !over.after) rows.push({ el: this.dropLine(t, 0) });
     if (active) this.activeAt = rows.length;
     const from = rows.length;
-    rows.push({ key: `group-${g.id}`, height: GROUP + 8, el: this.groupHead(t, g, { open, lit, fill, active: active && !open, index: from,
+    rows.push({ key: `group-${g.id}`, height: GROUP + ABOVE, el: this.groupHead(t, g, { open, lit, fill, active: active && !open, index: from,
       pressing: open ? null : mostPressing(g.rows.map(r => world.terms.get(r.space.id))) }) });
     const wrap = el => v_flex().flex_none().ml(INSET + 5).pl(1).border_l(1.5).border_color(`${fill}${lit ? "ff" : "4d"}`).child(el);
     if (open && g.rows.length) this.spaces(t, g.rows, world, rows, g, wrap);
@@ -402,19 +406,22 @@ export class SideList {
     this.drag.aim(this.drag.pressed.kind === "group" ? { kind: "order", id: g.id, after } : { kind: "into", id: g.id, header: true }, index, cx);
   }
 
+  // A heading, not a block: behind a row, a color says where the person is or what is news.
   groupHead(t, g, { open, lit, fill, active, index, pressing }) {
-    const label = groupLabel(g);
+    const label = groupLabel(g), [here, hover] = rowFill(t, { active, state: pressing === "ask" ? "ask" : g.state });
     // A filter keeps every group open.
     const click = () => { if (!this.filter) changeGroups(groups => foldGroup(groups, g.id, !g.folded)); };
-    return v_flex().id(`aim-group-${g.id}`).flex_none().pt(8).on_mouse_move((e, cx) => this.overGroup(g, lowerHalf(e), index, cx))
+    return v_flex().id(`aim-group-${g.id}`).flex_none().pt(ABOVE).on_mouse_move((e, cx) => this.overGroup(g, lowerHalf(e), index, cx))
       .child(h_flex().id(`group-${g.id}`).h(GROUP).px(PAD).gap(9).items_center().rounded(8)
       .border(2).border_color(lit ? fill : "#00000000")
-      .bg(active ? t.selected : `${fill}${lit ? "40" : "14"}`).when(!this.drag.on, el => el.hover(s => s.bg(`${fill}24`))).cursor_pointer()
+      .bg(active ? here : lit ? `${fill}40` : "#00000000")
+      .when(!this.drag.on, el => el.hover(s => s.bg(active ? hover : `${fill}24`))).cursor_pointer()
       .tooltip([g.name, g.state && STATES[g.state].label].filter(Boolean).join(" · ")).accessibility_label(`Group ${label}`)
       .on_mouse_down("left", e => this.drag.press("group", g.id, e, click))
       .on_mouse_down("right", () => openGroupMenu(g))
       .child(groupTile(g, t))
-      .child(text().flex_1().text_size(13).font_semibold().text_color(t.foreground).child(label))
+      .child(text().flex_initial().text_size(13).font_semibold().text_color(active ? t.foreground : fill).child(label))
+      .child(div().flex_1().min_w(12).h(1).bg(`${fill}59`))
       // A folded group still says what is most urgent in it.
       .when(!open && Boolean(g.state) && !(pressing && g.state === "idle"), el => el.child(stateIcon(t, g.state, 14)))
       .when(Boolean(pressing), el => el.child(this.termsMark(t, `group-terms-${g.id}`, pressing)))
@@ -519,8 +526,9 @@ export class SideList {
     const agent = all.find(n => n.state === "ask"), shell = agent ? null : world.asks.find(n => n.space === space.id), ask = agent ?? shell;
     const look = world.looks[space.id];
     const label = [space.name, space.machine, shell ? "A terminal needs you" : state && STATES[state].label].filter(Boolean).join(" · ");
+    const [fill, hover] = rowFill(t, { active: space.active, state: ask ? "ask" : state });
     return h_flex().id(`rail-${space.id}`).flex_none().h(34).gap(8).items_center().justify_center().rounded(7)
-      .bg(space.active ? t.selected : ask ? `${t.blocked}29` : "#00000000").hover(s => s.bg(t.hover)).cursor_pointer()
+      .bg(fill).hover(s => s.bg(hover)).cursor_pointer()
       .tooltip(label).accessibility_label(label)
       .on_click(() => ask ? this.open(ask) : run("space.select", { id: space.id }))
       .on_mouse_down("right", () => this.facts.menu(space))
@@ -532,10 +540,10 @@ export class SideList {
   railGroup(t, g, world) {
     const shell = g.folded && g.state !== "ask" && g.rows.some(r => world.asks.some(n => n.space === r.space.id));
     const label = [g.name, shell ? "A terminal needs you" : g.folded && g.state && STATES[g.state].label].filter(Boolean).join(" · ");
-    const active = g.folded && g.rows.some(r => r.space.active);
+    const active = g.folded && g.rows.some(r => r.space.active), [fill, hover] = rowFill(t, { active, state: shell ? "ask" : g.folded ? g.state : null });
     return v_flex().flex_none().pt(4).border_t(1).border_color(t.border).child(
       h_flex().id(`railgroup-${g.id}`).flex_none().h(30).gap(6).items_center().justify_center().rounded(7)
-        .bg(active ? t.selected : "#00000000").hover(s => s.bg(t.hover)).cursor_pointer().tooltip(label).accessibility_label(`Group ${label}`)
+        .bg(fill).hover(s => s.bg(hover)).cursor_pointer().tooltip(label).accessibility_label(`Group ${label}`)
         .on_click(() => changeGroups(groups => foldGroup(groups, g.id, !g.folded)))
         .on_mouse_down("right", () => openGroupMenu(g))
         .child(groupTile(g, t)).when(shell, el => el.child(promptIcon(t, "ask", 15)))

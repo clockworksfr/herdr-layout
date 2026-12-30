@@ -22,9 +22,9 @@ const agent = (address, space, title, status, since, extra = {}) => ({
   app: "claude-code", program: claude, title, pane_name: null, seq: 1, pinned: false, focused: false, ...extra,
 });
 const A = list.length ? [
-  agent("t1", "notebook", "✳ Site redesign", "working", min(4), { focused: !["resting", "terminals-open"].includes(name) }),
+  agent("t1", "notebook", "✳ Site redesign", "working", min(4), { focused: !["resting", "terminals-open", "active-ask"].includes(name) }),
   agent("t2", "notebook", "✳ Backup alert", "idle", day(5), { pinned: name === "pinned" }),
-  agent("t3", "storefront", "✳ Contact form", name === "calm" ? "idle" : "blocked", name === "calm" ? day(1) : min(2)),
+  agent("t3", "storefront", "✳ Contact form", name === "calm" ? "idle" : "blocked", name === "calm" ? day(1) : min(2), { focused: name === "active-ask" }),
   agent("t4", "board", "✳ Statement import", "working", min(12)),
   agent("t5", "board", "✳ Monthly charts", "idle", day(5)),
   agent("t6", "recipes", "✳ Home page ideas", "done", min(8)),
